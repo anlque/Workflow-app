@@ -206,6 +206,10 @@ body {
   --color-reward-border: #e2dcd5;
   --color-reward-muted: #767066;
   --color-reward-foreground: #814d0f;
+  --color-reward-action: #ffd296;
+  --color-reward-action-hover: #f2b86b;
+  --color-reward-action-active: #d88a2c;
+  --color-reward-action-foreground: #2f210b;
   --color-primary-mint: #e4f2ea;
   --color-focus-ring: #4a7aff;
   --color-focus-subtle: #c7d5fa;
@@ -604,30 +608,30 @@ body {
   --color-ink: #10271f;
   --color-ink-muted: #4c655b;
   display: grid;
-  width: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));
+  width: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));
   aspect-ratio: 1;
   place-items: center;
   padding: clamp(1.5rem, 5vw, 3.5rem);
   text-align: center;
   color: #f5faf7;
-  border: 2px solid rgb(98 194 151 / 52%);
+  border: 3px solid rgb(18 80 57 / 82%);
   border-radius: 50%;
   backdrop-filter: blur(18px);
   background: var(--focus-glass-background);
 }
 
 .focus-app__content[data-background='image'] {
-  --focus-glass-background: rgb(8 22 17 / 58%);
+  --focus-glass-background: rgb(8 22 17 / 34%);
   box-shadow:
-    0 1.5rem 4rem rgb(0 0 0 / 34%),
-    inset 0 0 3rem rgb(255 255 255 / 5%);
+    0 1rem 2.75rem rgb(0 0 0 / 28%),
+    inset 0 0 2.5rem rgb(255 255 255 / 5%);
 }
 
 .focus-app__content[data-background='color'] {
   --focus-glass-background: color-mix(
     in srgb,
-    var(--focus-phase-color) 58%,
-    rgb(0 0 0 / 72%)
+    var(--focus-phase-color) 72%,
+    rgb(0 0 0 / 58%)
   );
   box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 24%);
 }
@@ -639,7 +643,7 @@ body {
 .active-session__workflow {
   margin: 0 0 var(--space-2);
   color: var(--color-ink-muted);
-  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-size: clamp(0.9375rem, 1.5vw, 1.125rem);
   font-weight: 650;
 }
 
@@ -649,7 +653,7 @@ body {
 
 .active-session h1 {
   margin: 0;
-  font-size: clamp(1.75rem, 5vw, 3rem);
+  font-size: clamp(2rem, 5vw, 3.5rem);
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -675,7 +679,7 @@ body {
 }
 
 .session-phase {
-  margin: 1rem 0 0;
+  margin: 0.75rem 0 0;
   color: var(--color-ink-muted);
   font-weight: 650;
 }
@@ -686,8 +690,8 @@ body {
 
 .session-countdown {
   display: block;
-  margin: 1rem 0 1.5rem;
-  font-size: clamp(3.5rem, 14vw, 7rem);
+  margin: 1.25rem 0 1.75rem;
+  font-size: clamp(4rem, 12vw, 7.5rem);
   font-variant-numeric: tabular-nums;
   font-weight: 720;
   letter-spacing: -0.06em;
@@ -703,8 +707,14 @@ body {
 }
 
 .session-controls {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+
+.session-controls__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   gap: 0.75rem;
 }
@@ -729,7 +739,7 @@ body {
 }
 
 .session-controls [role='alert'] {
-  flex-basis: 100%;
+  margin: 0;
   color: var(--color-danger);
 }
 
@@ -1076,17 +1086,17 @@ textarea {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  width: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));
-  min-height: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));
-  max-height: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));
+  width: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));
+  min-height: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));
+  max-height: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));
   padding: clamp(1.5rem, 5vw, 3.5rem);
   color: #f5faf7;
   background: var(--focus-glass-background);
-  border: 2px solid rgb(98 194 151 / 52%);
+  border: 2px solid rgb(216 138 44 / 72%);
   border-radius: 50%;
   box-shadow:
-    0 1.5rem 4rem rgb(0 0 0 / 34%),
-    inset 0 0 3rem rgb(255 255 255 / 5%);
+    0 1rem 2.75rem rgb(0 0 0 / 28%),
+    inset 0 0 2.5rem rgb(255 255 255 / 5%);
   backdrop-filter: blur(18px);
 }
 
@@ -1115,6 +1125,20 @@ textarea {
 .dialog--reward .dialog__actions {
   justify-content: center;
   margin-top: 2rem;
+}
+
+.dialog--reward .button--primary {
+  color: var(--color-reward-action-foreground);
+  background: var(--color-reward-action);
+  border-color: var(--color-reward);
+}
+
+.dialog--reward .button--primary:hover:not(:disabled) {
+  background: var(--color-reward-action-hover);
+}
+
+.dialog--reward .button--primary:active:not(:disabled) {
+  background: var(--color-reward-action-active);
 }
 
 .dialog--reward .dialog__title {

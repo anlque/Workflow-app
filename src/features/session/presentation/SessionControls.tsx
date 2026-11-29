@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Dialog } from '@/shared';
+import { Button, Dialog, Icon } from '@/shared';
 
 import type { Session, SessionId, SessionPhaseTarget } from '../domain/Session';
 import { getSkipPhaseConfirmation } from './getSkipPhaseConfirmation';
@@ -119,96 +119,98 @@ export function SessionControls({
   }
   return (
     <div className="session-controls">
-      {session.status === 'running' ? (
+      <div className="session-controls__actions">
+        {session.status === 'running' ? (
+          <Button
+            className="session-control session-control--primary"
+            aria-label={pending === 'pause' ? undefined : 'Pause'}
+            pending={pending === 'pause'}
+            pendingLabel="Pausing…"
+            onClick={() => {
+              void execute('pause', onPause);
+            }}
+          >
+            <Icon name="pause" />
+          </Button>
+        ) : (
+          <Button
+            className="session-control session-control--primary"
+            aria-label={pending === 'resume' ? undefined : 'Resume'}
+            variant="primary"
+            pending={pending === 'resume'}
+            pendingLabel="Resuming…"
+            onClick={() => {
+              void execute('resume', onResume);
+            }}
+          >
+            <Icon name="play" />
+          </Button>
+        )}
         <Button
-          className="session-control session-control--primary"
-          aria-label={pending === 'pause' ? undefined : 'Pause'}
-          pending={pending === 'pause'}
-          pendingLabel="Pausing…"
-          onClick={() => {
-            void execute('pause', onPause);
-          }}
-        >
-          <span aria-hidden="true">Ⅱ</span>
-        </Button>
-      ) : (
-        <Button
-          className="session-control session-control--primary"
-          aria-label={pending === 'resume' ? undefined : 'Resume'}
-          variant="primary"
-          pending={pending === 'resume'}
-          pendingLabel="Resuming…"
-          onClick={() => {
-            void execute('resume', onResume);
-          }}
-        >
-          <span aria-hidden="true">▶</span>
-        </Button>
-      )}
-      <Button
-        className="session-control"
-        aria-label="Stop"
-        variant="quiet"
-        onClick={() => {
-          setError(null);
-          setConfirmingStop(true);
-        }}
-      >
-        <span aria-hidden="true">■</span>
-      </Button>
-      {onSkipPhase === undefined ? null : (
-        <Button
-          buttonRef={skipTriggerRef}
           className="session-control"
-          aria-label={pending === 'skip' ? undefined : 'Skip phase'}
-          variant="quiet"
-          pending={pending === 'skip' && skipConfirmationRequest === null}
-          pendingLabel="Skipping…"
-          onClick={() => {
-            setError(null);
-            if (skipConfirmation !== null) {
-              setSkipConfirmationRequest({
-                segmentId,
-                target: skipTarget,
-                title: skipConfirmation.title,
-                body: skipConfirmation.body,
-              });
-              return;
-            }
-            void execute('skip', (id) => onSkipPhase(id, skipTarget));
-          }}
-        >
-          <span aria-hidden="true">▶|</span>
-        </Button>
-      )}
-      {onRestartPhase === undefined ? null : (
-        <Button
-          buttonRef={restartPhaseTriggerRef}
-          className="session-control"
-          aria-label="Restart phase"
+          aria-label="Stop"
           variant="quiet"
           onClick={() => {
             setError(null);
-            setConfirmingRestart(true);
+            setConfirmingStop(true);
           }}
         >
-          <span aria-hidden="true">↶</span>
+          <Icon name="stop" />
         </Button>
-      )}
-      {onRestartWorkflow === undefined ? null : (
-        <Button
-          buttonRef={restartWorkflowTriggerRef}
-          className="session-control"
-          aria-label="Restart workflow"
-          variant="quiet"
-          onClick={() => {
-            setError(null);
-            setConfirmingWorkflowRestart(true);
-          }}
-        >
-          <span aria-hidden="true">↺</span>
-        </Button>
-      )}
+        {onSkipPhase === undefined ? null : (
+          <Button
+            buttonRef={skipTriggerRef}
+            className="session-control"
+            aria-label={pending === 'skip' ? undefined : 'Skip phase'}
+            variant="quiet"
+            pending={pending === 'skip' && skipConfirmationRequest === null}
+            pendingLabel="Skipping…"
+            onClick={() => {
+              setError(null);
+              if (skipConfirmation !== null) {
+                setSkipConfirmationRequest({
+                  segmentId,
+                  target: skipTarget,
+                  title: skipConfirmation.title,
+                  body: skipConfirmation.body,
+                });
+                return;
+              }
+              void execute('skip', (id) => onSkipPhase(id, skipTarget));
+            }}
+          >
+            <Icon name="skip" />
+          </Button>
+        )}
+        {onRestartPhase === undefined ? null : (
+          <Button
+            buttonRef={restartPhaseTriggerRef}
+            className="session-control"
+            aria-label="Restart phase"
+            variant="quiet"
+            onClick={() => {
+              setError(null);
+              setConfirmingRestart(true);
+            }}
+          >
+            <Icon name="restartPhase" />
+          </Button>
+        )}
+        {onRestartWorkflow === undefined ? null : (
+          <Button
+            buttonRef={restartWorkflowTriggerRef}
+            className="session-control"
+            aria-label="Restart workflow"
+            variant="quiet"
+            onClick={() => {
+              setError(null);
+              setConfirmingWorkflowRestart(true);
+            }}
+          >
+            <Icon name="restartWorkflow" />
+          </Button>
+        )}
+      </div>
       {error === null ||
       skipConfirmationRequest !== null ||
       confirmingRestart ||

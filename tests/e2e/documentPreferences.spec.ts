@@ -178,7 +178,7 @@ test('keeps all Focus semantic states invariant across document themes', async (
   expect(dark.hoverBackground).toBe('rgb(59, 137, 104)');
   expect(dark.focusOutline).toBe('rgb(74, 122, 255)');
   expect(dark.stateStyles.bonus.color).toBe('rgb(255, 210, 150)');
-  expect(dark.stateStyles.reward.background).toBe('rgba(8, 22, 17, 0.58)');
+  expect(dark.stateStyles.reward.background).toBe('rgba(8, 22, 17, 0.34)');
   expect(dark.stateStyles.danger).toMatchObject({
     background: 'rgb(255, 244, 241)',
     color: 'rgb(132, 60, 48)',

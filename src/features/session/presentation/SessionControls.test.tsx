@@ -29,6 +29,54 @@ function callbacks() {
 }
 
 describe('SessionControls', () => {
+  test('uses shared SVG icons for all five Session actions', () => {
+    const { container } = render(
+      <SessionControls
+        session={createSession('icons', workflow, 1_000)}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onRestartPhase={vi.fn()}
+        onRestartWorkflow={vi.fn()}
+        onSkipPhase={vi.fn()}
+        onStop={vi.fn()}
+      />,
+    );
+
+    for (const name of [
+      'Pause',
+      'Stop',
+      'Skip phase',
+      'Restart phase',
+      'Restart workflow',
+    ]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.querySelectorAll('svg')).toHaveLength(1);
+      expect(button).not.toHaveTextContent(/[Ⅱ■▶|↶↺]/u);
+    }
+    expect(container.querySelectorAll('.session-control')).toHaveLength(5);
+  });
+  test('places a recoverable command error outside the compact action row', async () => {
+    const user = userEvent.setup();
+    render(
+      <SessionControls
+        session={createSession('error-layout', workflow, 1_000)}
+        {...callbacks()}
+        onPause={() => Promise.reject(new Error('Pause failed.'))}
+        onRestartPhase={vi.fn()}
+        onRestartWorkflow={vi.fn()}
+        onSkipPhase={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+
+    const alert = await screen.findByRole('alert');
+    const actionRow = document.querySelector('.session-controls__actions');
+    expect(alert).toHaveTextContent('Pause failed.');
+    expect(alert.parentElement).toHaveClass('session-controls');
+    expect(actionRow).not.toContainElement(alert);
+    expect(actionRow?.querySelectorAll('.session-control')).toHaveLength(5);
+  });
   test('skips an intermediate phase immediately with its exact target', async () => {
     const user = userEvent.setup();
     const onSkipPhase = vi.fn(() => Promise.resolve());

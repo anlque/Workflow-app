@@ -816,7 +816,7 @@ describe('FocusApp', () => {
     ).toHaveClass('focus-utility-button');
     const sidePanel = screen.getByRole('button', { name: 'Open side panel' });
     expect(sidePanel).toHaveClass('focus-utility-button');
-    expect(sidePanel).toHaveTextContent('▤');
+    expect(sidePanel.querySelector('svg')).toBeInTheDocument();
     expect(sidePanel).not.toHaveTextContent('Open side panel');
     expect(
       screen.getByRole('slider', { name: 'Music volume' }),
@@ -839,6 +839,33 @@ describe('FocusApp', () => {
       screen.getByRole('slider', { name: /^Focus blur/ }),
     ).not.toBeVisible();
     expect(screen.getByRole('slider', { name: 'Music volume' })).toBeVisible();
+  });
+
+  test('uses shared SVG icons for Focus utility controls', async () => {
+    const session = createSession(
+      'utility-icons-session',
+      createWorkflow({
+        id: 'utility-icons-workflow',
+        name: 'Utility icons',
+        phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+      }),
+      Date.now(),
+    );
+    render(<FocusApp dependencies={dependencies(session)} />);
+
+    const controls = [
+      await screen.findByRole('button', { name: 'Open Workflow Studio' }),
+      screen
+        .getByText('Appearance', { selector: 'summary *' })
+        .closest('summary'),
+      screen
+        .getByText('Sound settings', { selector: 'summary *' })
+        .closest('summary'),
+      screen.getByRole('button', { name: 'Open side panel' }),
+    ];
+    for (const control of controls) {
+      expect(control?.querySelectorAll('svg')).toHaveLength(1);
+    }
   });
 
   test('keeps the Session countdown running when ambient audio pauses', async () => {
@@ -934,7 +961,7 @@ describe('FocusApp', () => {
     const sidePanel = screen.getByRole('button', { name: 'Open side panel' });
     expect(sidePanel).toBeVisible();
     expect(sidePanel).toHaveClass('focus-utility-button');
-    expect(sidePanel).toHaveTextContent('▤');
+    expect(sidePanel.querySelector('svg')).toBeInTheDocument();
     expect(sidePanel).not.toHaveTextContent('Open side panel');
     await user.click(sidePanel);
     expect(deps.sounds.unlock).toHaveBeenCalledOnce();
@@ -1012,7 +1039,7 @@ describe('FocusApp', () => {
     const pending = screen.getByRole('button', { name: 'Close side panel' });
     expect(pending).toBeVisible();
     expect(pending).toHaveAttribute('aria-busy', 'true');
-    expect(pending).toHaveTextContent('▤');
+    expect(pending.querySelector('svg')).toBeInTheDocument();
     expect(pending).not.toHaveTextContent('Close side panel');
     finishOpen?.();
   });
@@ -1046,7 +1073,7 @@ describe('FocusApp', () => {
     const pending = screen.getByRole('button', { name: 'Close side panel' });
     expect(pending).toHaveClass('focus-utility-button');
     expect(pending).toHaveAttribute('aria-busy', 'true');
-    expect(pending).toHaveTextContent('▤');
+    expect(pending.querySelector('svg')).toBeInTheDocument();
     expect(pending).not.toHaveTextContent('Close side panel');
     finishOpen?.();
   });

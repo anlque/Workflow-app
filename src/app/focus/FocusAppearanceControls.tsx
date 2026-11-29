@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/shared';
+
 import type { SettingsPatch } from './createSettingsUpdater';
 
 type AppearancePreferences = Readonly<{
@@ -62,7 +64,7 @@ export function FocusAppearanceControls({
       }}
     >
       <summary className="focus-utility-button">
-        <span aria-hidden="true">◐</span>
+        <Icon name="appearance" />
         <span className="visually-hidden">Appearance</span>
       </summary>
       <div className="focus-appearance__controls">

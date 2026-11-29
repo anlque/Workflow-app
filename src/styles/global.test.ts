@@ -174,6 +174,18 @@ describe('visual foundation', () => {
         focus['--color-canvas'] ?? '',
       ),
     ).toBeGreaterThanOrEqual(3);
+    for (const state of [
+      '--color-reward-action',
+      '--color-reward-action-hover',
+      '--color-reward-action-active',
+    ]) {
+      expect(
+        contrast(
+          focus[state] ?? '',
+          focus['--color-reward-action-foreground'] ?? '',
+        ),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   test('defines the approved typography and geometry scales', () => {
@@ -274,13 +286,16 @@ describe('visual foundation', () => {
       ".focus-app__content[data-background='color']",
     );
     expect(imageGlass).toContain(
-      '--focus-glass-background: rgb(8 22 17 / 58%);',
+      '--focus-glass-background: rgb(8 22 17 / 34%);',
     );
     expect(colorGlass).toMatch(
-      /--focus-glass-background:\s*color-mix\(\s*in srgb,\s*var\(--focus-phase-color\) 58%,\s*rgb\(0 0 0 \/ 72%\)\s*\);/u,
+      /--focus-glass-background:\s*color-mix\(\s*in srgb,\s*var\(--focus-phase-color\) 72%,\s*rgb\(0 0 0 \/ 58%\)\s*\);/u,
     );
     expect(declarationsFor('.focus-app__content')).toContain(
       'background: var(--focus-glass-background);',
+    );
+    expect(declarationsFor('.focus-app__content')).toContain(
+      'width: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
     );
     expect(declarationsFor('.focus-environment__backdrop img')).toContain(
       'opacity: 1;',
@@ -292,6 +307,9 @@ describe('visual foundation', () => {
       /@media \(max-width: 52rem\)[\s\S]*?\.focus-header\s*\{[\s\S]*?position: relative;/u,
     );
     const rewardGlass = declarationsFor('.dialog--reward');
+    expect(rewardGlass).toContain(
+      'width: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
+    );
     expect(rewardGlass).toContain('background: var(--focus-glass-background);');
     expect(rewardGlass).toContain('border-radius: 50%;');
     expect(rewardGlass).toContain('align-items: center;');
@@ -299,9 +317,25 @@ describe('visual foundation', () => {
     expect(declarationsFor('.dialog--reward > *')).toContain(
       'width: min(100%, 32rem);',
     );
+    expect(declarationsFor('.session-controls__actions')).toContain(
+      'flex-wrap: nowrap;',
+    );
+    expect(declarationsFor('.session-controls')).toContain('display: grid;');
+    expect(declarationsFor('.reward-dialog__content')).toContain(
+      'text-align: center;',
+    );
     expect(declarationsFor('.dialog--reward::backdrop')).toContain(
       'background: transparent;',
     );
+    expect(declarationsFor('.dialog--reward .button--primary')).toContain(
+      'background: var(--color-reward-action);',
+    );
+    expect(
+      declarationsFor('.dialog--reward .button--primary:hover:not(:disabled)'),
+    ).toContain('background: var(--color-reward-action-hover);');
+    expect(
+      declarationsFor('.dialog--reward .button--primary:active:not(:disabled)'),
+    ).toContain('background: var(--color-reward-action-active);');
   });
 
   test('applies accessible semantic tokens to errors, controls and selection', () => {
@@ -573,15 +607,15 @@ describe('visual foundation', () => {
 
     expect(timer).toContain('aspect-ratio: 1;');
     expect(timer).toContain(
-      'width: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
+      'width: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
     );
     expect(timer).toContain('border-radius: 50%;');
     expect(timer).toContain('place-items: center;');
     expect(reward).toContain(
-      'width: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
+      'width: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
     );
     expect(reward).toContain(
-      'min-height: min(45.375rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
+      'min-height: min(39.125rem, calc(100vw - 2rem), calc(100dvh - 2rem));',
     );
     expect(stylesheet).toMatch(
       /@media \(max-width: 52rem\)[\s\S]*?\.focus-app__content\s*\{[^}]*aspect-ratio: auto;[^}]*border-radius: var\(--radius-surface\);/u,

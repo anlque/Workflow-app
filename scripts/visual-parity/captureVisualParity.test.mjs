@@ -200,3 +200,13 @@ test('plans only prerequisites needed by the selected detailed captures', () => 
   assert.equal(detailedPair.stages.includes('image-session'), false);
   assert.equal(detailedPair.stages.includes('color-session'), false);
 });
+
+test('plans Reward captures on the image-backed Focus fixture', () => {
+  for (const id of ['focus-reward-unlocked', 'focus-reward-rolled']) {
+    const plan = planCaptureRun([id]);
+    assert.ok(plan.stages.includes('detailed-image-workflow'));
+    assert.ok(plan.stages.includes('image-session'));
+    assert.equal(plan.stages.includes('color-session'), false);
+    assert.equal(plan.stages.includes('detailed-visual-workflow'), false);
+  }
+});

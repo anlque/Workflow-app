@@ -29,7 +29,7 @@ import {
   type WorkflowCatalogSource,
   type WorkflowId,
 } from '@/features/workflow';
-import { Button } from '@/shared';
+import { Button, Icon } from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
 import { useSidePanelControl } from '@/app/useSidePanelControl';
@@ -82,10 +82,10 @@ function SidePanelUtilityButton({
       variant="quiet"
       aria-label={label}
       pending={pending}
-      pendingLabel={<span aria-hidden="true">▤</span>}
+      pendingLabel={<Icon name="open" />}
       onClick={onClick}
     >
-      <span aria-hidden="true">▤</span>
+      <Icon name="open" />
     </Button>
   );
 }
@@ -304,7 +304,7 @@ export function FocusApp({
               openStudio(event.currentTarget);
             }}
           >
-            <span aria-hidden="true">▣</span>
+            <Icon name="workflowStudio" />
           </Button>
           <FocusAppearanceControls
             preferences={preferences}
@@ -348,7 +348,7 @@ export function FocusApp({
               openStudio(event.currentTarget);
             }}
           >
-            <span aria-hidden="true">▣</span>
+            <Icon name="workflowStudio" />
           </Button>
           <FocusAppearanceControls
             preferences={preferences}
@@ -371,7 +371,7 @@ export function FocusApp({
             }}
           >
             <summary className="focus-utility-button">
-              <span aria-hidden="true">♪</span>
+              <Icon name="sound" />
               <span className="visually-hidden">Sound settings</span>
             </summary>
             <div className="focus-app__volume-control">

@@ -1104,7 +1104,21 @@ test('completes a Workflow with a local environment and Reward Dice', async ({
     'data-state',
     'ready',
   );
-  await focus.getByRole('button', { name: 'Roll dice' }).click();
+  const rollDice = focus.getByRole('button', { name: 'Roll dice' });
+  await expect(rollDice).toHaveCSS('background-color', 'rgb(255, 210, 150)');
+  await rollDice.hover();
+  await expect(rollDice).toHaveCSS('background-color', 'rgb(242, 184, 107)');
+  await rollDice.evaluate((element: HTMLButtonElement) => element.focus());
+  await focus.mouse.move(0, 0);
+  const rollBounds = await rollDice.boundingBox();
+  if (rollBounds === null) throw new Error('Roll dice has no bounds.');
+  await focus.mouse.move(
+    rollBounds.x + rollBounds.width / 2,
+    rollBounds.y + rollBounds.height / 2,
+  );
+  await focus.mouse.down();
+  await expect(rollDice).toHaveCSS('background-color', 'rgb(216, 138, 44)');
+  await focus.mouse.up();
   await expect(focus.getByTestId('reward-cube')).toHaveAttribute(
     'data-state',
     'rolling',

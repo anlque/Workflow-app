@@ -126,14 +126,10 @@ const stageCaptureIds = Object.freeze({
     'side-panel-session',
     'focus-paused',
     'focus-stop-confirmation',
-  ],
-  colorSession: [
-    'focus-color',
-    'focus-transition',
     'focus-reward-unlocked',
     'focus-reward-rolled',
-    'focus-break-color',
   ],
+  colorSession: ['focus-color', 'focus-transition', 'focus-break-color'],
   emptyFocus: ['focus-empty'],
   errorFocus: ['focus-initialization-error'],
 });
@@ -311,6 +307,20 @@ async function createDetailedImageWorkflow(options) {
   await options.getByLabel('Ambient audio').selectOption({
     label: 'visual-parity-audio.ogg',
   });
+  await options.getByRole('tab', { name: 'Reward Dice' }).click();
+  await options.getByLabel('Enable Reward Dice').check();
+  await options.getByLabel('Available rerolls').selectOption('1');
+  await options.getByLabel('Reward side 1 icon').fill('☕');
+  await options.getByLabel('Reward side 1 title').fill('Tea break');
+  await options
+    .getByLabel('Reward side 1 description')
+    .fill('Drink a cup of green tea.');
+  await options.getByRole('button', { name: /Select reward side 2/u }).click();
+  await options.getByLabel('Reward side 2 icon').fill('🧘');
+  await options.getByLabel('Reward side 2 title').fill('Stretch');
+  await options
+    .getByLabel('Reward side 2 description')
+    .fill('Move and release tension.');
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await options
     .getByRole('status')
@@ -696,7 +706,32 @@ export async function captureVisualParity(requestedIds = []) {
         await capture(focus, 'focus-stop-confirmation');
         await focus.getByRole('button', { name: 'Cancel' }).click();
       }
-      if (stages.has('color-session') || stages.has('empty-focus')) {
+      const needsImageReward =
+        selected('focus-reward-unlocked') || selected('focus-reward-rolled');
+      if (needsImageReward) {
+        await expireActiveSessionDeadline(focus);
+        await focus.getByText('Transitioning to the next phase…').waitFor({
+          timeout: 15_000,
+        });
+        await expireActiveSessionDeadline(focus);
+        const reward = focus.getByRole('dialog', { name: 'Reward unlocked' });
+        await reward.waitFor({ timeout: 15_000 });
+        if (selected('focus-reward-unlocked')) {
+          await capture(focus, 'focus-reward-unlocked');
+        }
+        if (selected('focus-reward-rolled')) {
+          await reward.getByRole('button', { name: 'Roll dice' }).click();
+          await reward.getByRole('heading', { level: 3 }).waitFor({
+            timeout: 8_000,
+          });
+          await capture(focus, 'focus-reward-rolled');
+          await reward.getByRole('button', { name: 'Continue' }).click();
+        } else {
+          await reward.getByRole('button', { name: 'Skip reward' }).click();
+        }
+        await focus.getByText('Session complete').waitFor();
+        await focus.getByRole('button', { name: 'Back to workflows' }).click();
+      } else if (stages.has('color-session') || stages.has('empty-focus')) {
         await stopSession(focus);
       }
     }
@@ -724,31 +759,20 @@ export async function captureVisualParity(requestedIds = []) {
       }
 
       const needsReward =
-        selected('focus-reward-unlocked') ||
-        selected('focus-reward-rolled') ||
-        selected('focus-break-color') ||
-        stages.has('empty-focus');
+        selected('focus-break-color') || stages.has('empty-focus');
       let reward;
       if (needsReward) {
         await expireActiveSessionDeadline(focus);
         reward = focus.getByRole('dialog', { name: 'Reward unlocked' });
         await reward.waitFor({ timeout: 15_000 });
-        if (selected('focus-reward-unlocked')) {
-          await capture(focus, 'focus-reward-unlocked');
-        }
       }
       const needsRoll =
-        selected('focus-reward-rolled') ||
-        selected('focus-break-color') ||
-        stages.has('empty-focus');
+        selected('focus-break-color') || stages.has('empty-focus');
       if (needsRoll) {
         await reward.getByRole('button', { name: 'Roll dice' }).click();
         await reward.getByRole('heading', { level: 3 }).waitFor({
           timeout: 8_000,
         });
-        if (selected('focus-reward-rolled')) {
-          await capture(focus, 'focus-reward-rolled');
-        }
       }
       if (selected('focus-break-color') || stages.has('empty-focus')) {
         await reward.getByRole('button', { name: 'Continue' }).click();
