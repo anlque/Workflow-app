@@ -9,7 +9,7 @@ import {
   type SessionPhaseTarget,
   type SessionProjectionClient,
 } from '@/features/session';
-import { Button } from '@/shared';
+import { Button, Icon } from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
 
@@ -137,12 +137,12 @@ export function SidePanelApp({
           variant="quiet"
           aria-label="Close side panel"
           pending={closing}
-          pendingLabel="Closing…"
+          pendingLabel={<Icon name="close" />}
           onClick={() => {
             void closePanel();
           }}
         >
-          Close side panel
+          <Icon name="close" />
         </Button>
       </header>
       {closeError === null ? null : (
@@ -161,7 +161,11 @@ export function SidePanelApp({
         </p>
       )}
       {!hasActiveSession || view !== 'session' ? null : (
-        <section className="side-panel-session" aria-label="Active session">
+        <section
+          className="side-panel-session"
+          aria-label="Active session"
+          data-compact="true"
+        >
           <Button
             variant="quiet"
             onClick={() => {
@@ -204,7 +208,9 @@ export function SidePanelApp({
       )}
       {view === 'workflows' && workflows === null ? (
         refreshError === null ? (
-          <p role="status">Loading Workflows…</p>
+          <p className="side-panel-state" role="status">
+            Loading Workflows…
+          </p>
         ) : (
           <Button
             variant="secondary"

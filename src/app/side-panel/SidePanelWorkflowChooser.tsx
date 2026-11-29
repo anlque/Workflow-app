@@ -107,6 +107,9 @@ export function SidePanelWorkflowChooser({
                       {' · '}Reward{' '}
                       {workflow.rewardDice === undefined ? 'off' : 'on'}
                     </span>
+                    <span className="side-panel-workflow-item__open-label">
+                      Open
+                    </span>
                   </button>
                   <div className="side-panel-workflow-item__actions">
                     <Button

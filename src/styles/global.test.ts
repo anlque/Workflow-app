@@ -214,6 +214,16 @@ describe('visual foundation', () => {
     expect(item).toContain('grid-template-columns: minmax(0, 1fr) auto;');
     expect(item).toContain('min-width: 0;');
     expect(actions).toContain('flex-wrap: wrap;');
+    expect(declarationsFor('.side-panel-header__close')).toContain(
+      'width: var(--control-height);',
+    );
+    expect(declarationsFor('.side-panel-header__close')).toContain(
+      'border-radius: 50%;',
+    );
+    expect(declarationsFor('.side-panel-app')).toContain('overflow-x: hidden;');
+    expect(stylesheet).toMatch(
+      /@media \(max-width: 34rem\)[\s\S]*?\.side-panel-header\s*\{[^}]*flex-direction: row;/u,
+    );
   });
 
   test('preserves button variants during pending and distinguishes disabled', () => {

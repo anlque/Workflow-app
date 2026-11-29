@@ -70,6 +70,33 @@ describe('SidePanelApp', () => {
     expect(screen.getByRole('banner')).toBeVisible();
     expect(screen.getByRole('main')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Loading Workflows');
+    expect(screen.getByRole('status')).toHaveClass('side-panel-state');
+  });
+
+  test('uses a compact shared-icon close control without visible pending copy', async () => {
+    let finishClose: (() => void) | undefined;
+    const deps = dependencies();
+    vi.mocked(deps.closeSidePanel).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishClose = resolve;
+        }),
+    );
+    render(<SidePanelApp dependencies={deps} />);
+
+    const close = await screen.findByRole('button', {
+      name: 'Close side panel',
+    });
+    expect(close.querySelectorAll('svg')).toHaveLength(1);
+    expect(close).not.toHaveTextContent('Close side panel');
+    fireEvent.click(close);
+    expect(close.querySelectorAll('svg')).toHaveLength(1);
+    expect(close).not.toHaveTextContent('Closing');
+
+    await act(async () => {
+      finishClose?.();
+      await Promise.resolve();
+    });
   });
 
   test('keeps the shell visible and recovers after initial catalog failure', async () => {
@@ -294,6 +321,11 @@ describe('SidePanelApp', () => {
       screen.getByRole('button', { name: 'Open Quick rhythm' }),
     ).toBeVisible();
     expect(
+      screen
+        .getByRole('button', { name: 'Open Quick rhythm' })
+        .querySelector('.side-panel-workflow-item__open-label'),
+    ).toHaveTextContent('Open');
+    expect(
       screen.getByRole('button', { name: 'Start workflow: Quick rhythm' }),
     ).toBeVisible();
     expect(
@@ -410,7 +442,8 @@ describe('SidePanelApp', () => {
 
     expect(close).toBeDisabled();
     expect(close).toHaveAttribute('aria-busy', 'true');
-    expect(close).toHaveTextContent('Closing…');
+    expect(close.querySelector('svg')).toBeInTheDocument();
+    expect(close).not.toHaveTextContent('Closing');
     expect(deps.closeSidePanel).toHaveBeenCalledOnce();
 
     await act(async () => {
@@ -529,6 +562,10 @@ describe('SidePanelApp', () => {
       screen.getByRole('button', { name: 'Open focus view' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect(container.querySelector('.side-panel-session')).toHaveAttribute(
+      'data-compact',
+      'true',
+    );
     expect(container.querySelector('.side-panel-app')).toHaveAttribute(
       'data-view',
       'session',
