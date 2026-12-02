@@ -534,9 +534,6 @@ export function FocusApp({
         <WorkflowStudioOverlay
           open={studioOpen}
           reducedMotion={reducedMotion}
-          session={
-            projection.connection === 'connected' ? projection.session : null
-          }
           onClose={closeStudio}
         >
           <LazyWorkflowStudio

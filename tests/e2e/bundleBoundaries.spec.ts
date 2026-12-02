@@ -64,12 +64,12 @@ test('Focus initial preload graph excludes Workflow Studio modules', () => {
     ),
   ).toBe(true);
   expect(initialGraphSource).not.toContain('Create workflow');
-  expect(initialGraphSource).not.toContain('Duplicate Phase');
+  expect(initialGraphSource).not.toContain('Add phase');
   expect(initialGraphSource).not.toContain('Manage Role');
   expect(initialGraphSource).not.toContain('Workflow saved');
   expect(initialGraphSource).not.toContain('Application settings');
   expect(completeChunkSource).toContain('Create workflow');
-  expect(completeChunkSource).toContain('Duplicate Phase');
+  expect(completeChunkSource).toContain('Add phase');
   expect(completeChunkSource).toContain('Manage Role');
   expect(completeChunkSource).toContain('Workflow saved');
   expect(completeChunkSource).toContain('Application settings');

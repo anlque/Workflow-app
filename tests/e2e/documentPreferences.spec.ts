@@ -1,4 +1,9 @@
-import { expect, test } from './extensionFixture';
+import {
+  expect,
+  openNewWorkflow,
+  openWorkflowLibrary,
+  test,
+} from './extensionFixture';
 
 test('keeps red and blue phase hues in Focus and Reward glass', async ({
   page,
@@ -224,8 +229,7 @@ test('loads before visibility and synchronizes preferences across open documents
     await expect(page.locator('body')).toBeVisible();
   }
 
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
-  await options.getByRole('button', { name: 'New workflow' }).click();
+  await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Detailed setup' }).click();
   await options.getByLabel('Workflow name').fill('Preference sync focus');
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
@@ -266,7 +270,7 @@ test('loads before visibility and synchronizes preferences across open documents
   const studioOverlay = focus.locator('.workflow-studio-overlay');
   await expect(studioOverlay).toBeVisible();
   await studioOverlay.dispatchEvent('keydown', { code: 'Space', key: ' ' });
-  await focus.getByRole('button', { name: 'Close Workflow Studio' }).click();
+  await focus.getByRole('button', { name: 'Focus', exact: true }).click();
   await expect(focus.getByRole('button', { name: 'Pause' })).toBeVisible();
   await focus.getByRole('button', { name: 'Stop' }).click();
   const stopDialog = focus.getByRole('dialog');
@@ -502,8 +506,7 @@ test('Settings uses the approved cards and keeps Workflow packages in the librar
     desktopGeometry.viewportHeight,
   );
 
-  await page.getByRole('tab', { name: 'Workflows' }).click();
-  await page.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(page);
   await expect(page.getByLabel('Import workflow file')).toBeAttached();
 
   await page.setViewportSize({ width: 756, height: 567 });

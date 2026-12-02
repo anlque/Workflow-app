@@ -4,6 +4,7 @@ import {
   expect,
   expireActiveSessionDeadline,
   openNewWorkflow,
+  selectAssetPickerOption,
   test,
 } from './extensionFixture';
 
@@ -94,6 +95,33 @@ async function activeSessionPhases(page: Page) {
   return { sessionId: session.id, phases: session.workflow.phases };
 }
 
+async function openPhaseAction(
+  page: Page,
+  phaseNumber: number,
+  actionName: string,
+): Promise<void> {
+  await page
+    .getByRole('button', {
+      name: new RegExp(
+        `^More actions for Phase ${String(phaseNumber)}(?::| ·)`,
+        'u',
+      ),
+    })
+    .click();
+  await page.getByRole('menuitem', { name: actionName }).click();
+}
+
+async function openAssetAction(
+  page: Page,
+  assetName: string,
+  actionName: string,
+): Promise<void> {
+  await page
+    .getByRole('button', { name: `More actions for ${assetName}` })
+    .click();
+  await page.getByRole('button', { name: actionName }).click();
+}
+
 test('loads every MVP extension surface in an isolated profile', async ({
   context,
   extensionUrls,
@@ -127,9 +155,9 @@ test('keeps Workflow discovery and primary actions operable at narrow widths', a
 }) => {
   const options = await context.newPage();
   await options.goto(extensionUrls.options);
-  const back = options.getByRole('button', { name: 'Back to workflows' });
-  await expect(back).toBeVisible();
-  await back.click();
+  const workflows = options.getByRole('tab', { name: 'Workflows' });
+  await expect(workflows).toBeVisible();
+  await workflows.click();
 
   await expect(
     options.getByRole('searchbox', { name: 'Search workflows' }),
@@ -208,26 +236,30 @@ test('creates, reopens and starts a Quick Workflow', async ({
   await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Quick setup' }).click();
   await options.getByLabel('Workflow name').fill('Quick writing');
-  await options.getByLabel('Cycles').fill('3');
+  await options
+    .getByRole('spinbutton', { name: 'Cycles', exact: true })
+    .fill('3');
   await options.getByLabel('Focus duration in minutes').fill('30');
   await options.getByLabel('Short Break duration in minutes').fill('5.5');
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await expect(
     options.getByRole('button', { name: 'Open Quick writing' }),
   ).toBeVisible();
 
   await options.reload();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await options.getByRole('button', { name: 'Open Quick writing' }).click();
-  await expect(options.getByLabel('Cycles')).toHaveValue('3');
+  await expect(
+    options.getByRole('spinbutton', { name: 'Cycles', exact: true }),
+  ).toHaveValue('3');
   await expect(options.getByLabel('Focus duration in minutes')).toHaveValue(
     '30',
   );
-  await expect(
-    options.getByRole('button', { name: 'Convert to detailed' }),
-  ).toHaveText('Quick setup');
+  await expect(options.getByRole('button', { name: 'Setup mode' })).toHaveText(
+    /Quick setup/u,
+  );
   await options.setViewportSize({ width: 640, height: 700 });
   const saveButton = options.getByRole('button', { name: 'Save workflow' });
   expect(
@@ -263,16 +295,18 @@ test('keeps the Quick recipe readable beside the desktop Reward side sheet', asy
   await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Quick setup' }).click();
   await options.getByRole('checkbox', { name: 'Use Reward Dice' }).check();
-  await options.getByRole('button', { name: 'Configure sides' }).click();
-  for (let index = 0; index < 3; index += 1) {
-    await options.getByRole('button', { name: 'Add side' }).click();
-  }
-
   const recipe = options.getByRole('region', { name: 'Session recipe' });
   const cycles = options.getByRole('spinbutton', {
     name: 'Cycles',
     exact: true,
   });
+  const recipeBefore = await recipe.boundingBox();
+  const cyclesBefore = await cycles.boundingBox();
+  await options.getByRole('button', { name: 'Configure sides' }).click();
+  for (let index = 0; index < 3; index += 1) {
+    await options.getByRole('button', { name: 'Add side' }).click();
+  }
+
   const drawer = options.getByRole('dialog', { name: 'Reward sides drawer' });
   const topBar = options.locator('.workflow-studio-shell__top-bar');
   const footer = drawer.locator('.quick-reward-drawer__footer');
@@ -290,20 +324,38 @@ test('keeps the Quick recipe readable beside the desktop Reward side sheet', asy
   expect(drawerBox).not.toBeNull();
   expect(footerBox).not.toBeNull();
   expect(topBarBox).not.toBeNull();
-  expect((recipeBox?.x ?? 0) + (recipeBox?.width ?? 0)).toBeLessThanOrEqual(
-    drawerBox?.x ?? 0,
-  );
-  expect((cyclesBox?.x ?? 0) + (cyclesBox?.width ?? 0)).toBeLessThanOrEqual(
-    drawerBox?.x ?? 0,
-  );
+  expect(recipeBox).toEqual(recipeBefore);
+  expect(cyclesBox).toEqual(cyclesBefore);
   expect(drawerBox?.x ?? 0).toBeGreaterThan(800);
-  expect(drawerBox?.y ?? 0).toBeGreaterThanOrEqual(
+  expect(drawerBox?.y).toBe(0);
+  expect(drawerBox?.height).toBe(1200);
+  expect(
+    await drawer.evaluate((element) => getComputedStyle(element).borderRadius),
+  ).toBe('0px');
+  expect(drawerBox?.y ?? 0).toBeLessThan(
     (topBarBox?.y ?? 0) + (topBarBox?.height ?? 0),
   );
   expect((footerBox?.y ?? 0) + (footerBox?.height ?? 0)).toBeLessThanOrEqual(
     1200,
   );
   await expect(body).toHaveCSS('overflow-y', 'auto');
+  const firstRewardRow = drawer.locator('.quick-reward-side').first();
+  const rewardRowItems = [
+    firstRewardRow.getByLabel('Reward side 1 icon'),
+    firstRewardRow.getByLabel('Reward side 1 title'),
+    firstRewardRow.getByLabel('Reward side 1 probability'),
+    firstRewardRow.getByRole('button', { name: 'Remove Reward side 1' }),
+  ];
+  const rewardRowBoxes = await Promise.all(
+    rewardRowItems.map((item) => item.boundingBox()),
+  );
+  expect(rewardRowBoxes.every((box) => box !== null)).toBe(true);
+  const rewardRowCenters = rewardRowBoxes.map(
+    (box) => (box?.y ?? 0) + (box?.height ?? 0) / 2,
+  );
+  expect(
+    Math.max(...rewardRowCenters) - Math.min(...rewardRowCenters),
+  ).toBeLessThan(12);
   for (const label of ['Image', 'Audio', 'Color']) {
     const labelBox = await options
       .getByRole('region', { name: 'Focus assets' })
@@ -331,9 +383,48 @@ test('keeps the Quick recipe readable beside the desktop Reward side sheet', asy
   expect(
     (narrowDrawerBox?.x ?? 0) + (narrowDrawerBox?.width ?? 0),
   ).toBeLessThanOrEqual(1024);
+
+  await options.setViewportSize({ width: 1601, height: 1200 });
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toHaveAttribute('data-state', 'closing');
+  await expect(drawer).not.toBeAttached();
   expect(
     (narrowDrawerBox?.y ?? 0) + (narrowDrawerBox?.height ?? 0),
   ).toBeLessThanOrEqual(720);
+});
+
+test('locally converts a new Quick draft and protects it until explicit save', async ({
+  context,
+  extensionUrls,
+}) => {
+  const options = await context.newPage();
+  await options.goto(extensionUrls.options);
+  await openNewWorkflow(options);
+  await options.getByRole('button', { name: 'Quick setup' }).click();
+  await options.getByLabel('Workflow name').fill('Local conversion');
+  await options.getByRole('button', { name: 'Setup mode' }).click();
+  await options.getByRole('menuitemradio', { name: /Detailed setup/u }).click();
+  await expect(
+    options.getByRole('checkbox', { name: 'Keep a Quick copy' }),
+  ).toHaveCount(0);
+  await options.getByRole('button', { name: 'Convert' }).click();
+  await expect(options.locator('.phase-sequence__entry')).toHaveCount(8);
+
+  await options.getByRole('tab', { name: 'Assets' }).click();
+  await expect(
+    options.getByRole('dialog', { name: 'Discard changes?' }),
+  ).toBeVisible();
+  await options.getByRole('button', { name: 'Stay' }).click();
+  await options.getByRole('button', { name: 'Save workflow' }).click();
+  await expect(options.getByRole('status')).toHaveText('Workflow saved');
+  await options.getByRole('tab', { name: 'Assets' }).click();
+  await expect(
+    options.getByRole('dialog', { name: 'Discard changes?' }),
+  ).toHaveCount(0);
+  await expect(options.getByRole('tab', { name: 'Assets' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });
 
 test('save-and-converts a Quick draft with an equivalent retained copy', async ({
@@ -345,14 +436,19 @@ test('save-and-converts a Quick draft with an equivalent retained copy', async (
   await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Quick setup' }).click();
   await options.getByLabel('Workflow name').fill('Convertible rhythm');
-  await options.getByLabel('Cycles').fill('2');
+  await options
+    .getByRole('spinbutton', { name: 'Cycles', exact: true })
+    .fill('2');
   await options.getByLabel('Focus duration in minutes').fill('0.5');
   await options.getByLabel('Short Break duration in minutes').fill('0.5');
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
 
-  await options.getByLabel('Cycles').fill('3');
-  await options.getByRole('button', { name: 'Convert to detailed' }).click();
+  await options
+    .getByRole('spinbutton', { name: 'Cycles', exact: true })
+    .fill('3');
+  await options.getByRole('button', { name: 'Setup mode' }).click();
+  await options.getByRole('menuitemradio', { name: /Detailed setup/u }).click();
   await options.getByRole('checkbox', { name: 'Keep a Quick copy' }).check();
   await options.getByRole('button', { name: 'Save and convert' }).click();
 
@@ -362,7 +458,7 @@ test('save-and-converts a Quick draft with an equivalent retained copy', async (
   await expect(options.getByLabel('Phase 1 duration in minutes')).toHaveValue(
     '0.5',
   );
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await expect(
     options.getByRole('button', {
       name: 'Open Convertible rhythm',
@@ -410,7 +506,7 @@ test('names, duplicates and locally collapses Workflow Phases', async ({
   await options.getByRole('button', { name: 'Detailed setup' }).click();
   await options.getByLabel('Workflow name').fill('Structured focus');
   await options.getByLabel('Phase 1 name').fill('Writing');
-  await options.getByRole('button', { name: 'Duplicate Phase 1' }).click();
+  await openPhaseAction(options, 1, 'Duplicate Phase 1');
   await options
     .getByRole('button', { name: /^Select Phase 2: Writing ·/u })
     .click();
@@ -421,10 +517,7 @@ test('names, duplicates and locally collapses Workflow Phases', async ({
 
   await options.getByLabel('Phase 2 duration in minutes').fill('1.2');
   await options.getByLabel('Phase 2 duration in minutes').blur();
-  await options
-    .getByRole('button', { name: 'Collapse Phase 2: Review' })
-    .focus();
-  await options.keyboard.press('Enter');
+  await openPhaseAction(options, 2, 'Collapse Phase 2');
   await expect(options.getByLabel('Phase 2 name')).toBeHidden();
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByLabel('Phase 2 duration in minutes')).toBeVisible();
@@ -438,7 +531,7 @@ test('names, duplicates and locally collapses Workflow Phases', async ({
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
   await options.reload();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await options.getByRole('button', { name: 'Open Structured focus' }).click();
   await expect(options.getByLabel('Phase 1 name')).toHaveValue('Writing');
   await options
@@ -485,17 +578,15 @@ test('reorders Phases by pointer and keyboard while preserving a custom Reward m
   await options
     .getByRole('button', { name: /^Select Phase 1: One ·/u })
     .click();
-  await options.getByRole('button', { name: 'Collapse Phase 1: One' }).click();
+  await openPhaseAction(options, 1, 'Collapse Phase 1');
   await options
     .getByRole('button', { name: /^Select Phase 2: Two ·/u })
     .click();
-  await options.getByRole('button', { name: 'Collapse Phase 2: Two' }).click();
+  await openPhaseAction(options, 2, 'Collapse Phase 2');
   await options
     .getByRole('button', { name: /^Select Phase 3: Three ·/u })
     .click();
-  await options
-    .getByRole('button', { name: 'Collapse Phase 3: Three' })
-    .click();
+  await openPhaseAction(options, 3, 'Collapse Phase 3');
 
   const handle = options.getByLabel('Drag Phase 1: One');
   await handle.scrollIntoViewIfNeeded();
@@ -545,8 +636,7 @@ test('reorders Phases by pointer and keyboard while preserving a custom Reward m
   await options
     .getByRole('button', { name: /^Select Phase 1: Two ·/u })
     .click();
-  await options.getByRole('button', { name: 'Move Phase 1 down' }).focus();
-  await options.keyboard.press('Enter');
+  await openPhaseAction(options, 1, 'Move Phase 1 down');
   await expect(
     options.getByText('Moved Two to position 2 of 3.'),
   ).toBeAttached();
@@ -563,7 +653,7 @@ test('reorders Phases by pointer and keyboard while preserving a custom Reward m
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByText('Workflow saved')).toBeVisible();
   await options.reload();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await options.getByRole('button', { name: 'Open Reordered phases' }).click();
   await expect(
     options.getByRole('button', { name: /^Select Phase 1: Three ·/u }),
@@ -608,7 +698,10 @@ test('uploads and selects a Phase Asset without losing the Workflow draft', asyn
     buffer: onePixelPng,
   });
 
-  await expect(options.getByLabel('Background image')).toHaveValue(/direct:/u);
+  await expect(options.getByLabel('Background image')).toHaveAttribute(
+    'value',
+    /direct:/u,
+  );
   await expect(options.getByLabel('Workflow name')).toHaveValue(
     'Inline atmosphere',
   );
@@ -621,7 +714,7 @@ test('uploads and selects a Phase Asset without losing the Workflow draft', asyn
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
   await options.reload();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await expect(
     options.getByRole('button', { name: 'Open Existing workflow' }),
   ).toBeVisible();
@@ -629,9 +722,13 @@ test('uploads and selects a Phase Asset without losing the Workflow draft', asyn
     options.getByRole('button', { name: 'Open Inline atmosphere' }),
   ).toBeVisible();
   await options.getByRole('button', { name: 'Open Inline atmosphere' }).click();
-  await expect(options.getByLabel('Background image')).toHaveValue(/direct:/u);
+  await expect(options.getByLabel('Background image')).toHaveAttribute(
+    'value',
+    /direct:/u,
+  );
+  await options.getByLabel('Background image').click();
   await expect(
-    options.getByRole('option', { name: 'inline-forest.png' }),
+    options.getByRole('menuitemradio', { name: 'inline-forest.png' }),
   ).toBeAttached();
   await expect(options.getByLabel('Phase 1 name')).toHaveValue('Drafting');
 });
@@ -668,9 +765,16 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
         expect.stringMatching(/^createWorkflowStudioDependencies-/u),
       ]),
     );
+  await expect(overlay).toBeFocused();
+  await expect(focus.locator('.workflow-studio-overlay__header')).toHaveCount(
+    0,
+  );
   await expect(
     focus.getByRole('button', { name: 'Close Workflow Studio' }),
-  ).toBeFocused();
+  ).toHaveCount(0);
+  await expect(
+    focus.getByRole('region', { name: 'Active session summary' }),
+  ).toHaveCount(0);
   expect(context.pages()).toHaveLength(initialPages);
   await expect(focus).toHaveURL(extensionUrls.focus);
 
@@ -680,7 +784,7 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
   await focus.getByLabel('Phase 1 duration in minutes').fill('0.5');
   await focus.getByRole('button', { name: 'Save workflow' }).click();
   await expect(focus.getByRole('status')).toHaveText('Workflow saved');
-  await focus.getByRole('button', { name: 'Back to workflows' }).click();
+  await focus.getByRole('tab', { name: 'Workflows' }).click();
   await focus
     .getByRole('button', { name: 'More actions for Embedded focus' })
     .click();
@@ -698,7 +802,7 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
     }),
   ).toBeFocused();
   await expect(overlay).toBeVisible();
-  await focus.getByRole('button', { name: 'Close Workflow Studio' }).click();
+  await focus.getByRole('button', { name: 'Focus', exact: true }).click();
   await expect(
     focus.getByRole('button', { name: 'Open Workflow Studio' }),
   ).toBeFocused();
@@ -711,11 +815,10 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
 
   const trigger = focus.getByRole('button', { name: 'Open Workflow Studio' });
   await trigger.click();
-  const summary = focus.getByRole('region', {
-    name: 'Active session summary',
-  });
-  await expect(summary).toContainText('Embedded focus');
-  const countdown = summary.getByLabel('Compact time remaining');
+  await expect(
+    focus.getByRole('region', { name: 'Active session summary' }),
+  ).toHaveCount(0);
+  const countdown = focus.locator('.session-countdown');
   const initialCountdown = await countdown.textContent();
   await expect(countdown).not.toHaveText(initialCountdown ?? '', {
     timeout: 2_000,
@@ -730,7 +833,7 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
     expect(bounds).toEqual({ x: 0, y: 0, ...viewport });
   }
 
-  await focus.getByRole('button', { name: 'Close Workflow Studio' }).click();
+  await focus.getByRole('button', { name: 'Focus', exact: true }).click();
   await expect(trigger).toBeFocused();
   await expect(
     focus.getByRole('heading', { name: 'Embedded focus' }),
@@ -781,7 +884,7 @@ test('creates and controls a Workflow across extension contexts', async ({
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await expect(
     options.getByRole('button', { name: 'Open E2E focus' }),
   ).toBeVisible();
@@ -849,9 +952,11 @@ test('persists a six-phase custom Reward schedule by phase marker', async ({
     mimeType: 'audio/mpeg',
     buffer: Buffer.from('ID3 bonus audio fixture'),
   });
-  await options
-    .getByRole('button', { name: 'Manage role for bonus-ambient.mp3' })
-    .click();
+  await openAssetAction(
+    options,
+    'bonus-ambient.mp3',
+    'Manage role for bonus-ambient.mp3',
+  );
   await options.getByRole('textbox', { name: 'Role' }).fill('Bonus ambience');
   await options.getByRole('button', { name: 'Review role' }).click();
   await options.getByRole('button', { name: 'Assign role' }).click();
@@ -880,12 +985,16 @@ test('persists a six-phase custom Reward schedule by phase marker', async ({
   await options
     .getByLabel('Side 1 Bonus Phase background color')
     .fill('#123456');
-  await options
-    .getByLabel('Side 1 Bonus Phase background image')
-    .selectOption({ label: 'bonus-background.png' });
-  await options
-    .getByLabel('Side 1 Bonus Phase ambient audio')
-    .selectOption('role:bonus ambience');
+  await selectAssetPickerOption(
+    options,
+    'Side 1 Bonus Phase background image',
+    'bonus-background.png',
+  );
+  await selectAssetPickerOption(
+    options,
+    'Side 1 Bonus Phase ambient audio',
+    'Bonus ambience — bonus-ambient.mp3',
+  );
 
   await options.getByRole('tab', { name: 'Phases' }).click();
   await options.getByRole('button', { name: /^Select Phase 1 ·/u }).click();
@@ -896,7 +1005,7 @@ test('persists a six-phase custom Reward schedule by phase marker', async ({
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
 
   await options.reload();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await options.getByRole('button', { name: 'Open Custom rewards' }).click();
   await options.getByRole('tab', { name: 'Reward Dice' }).click();
   await expect(options.getByRole('radio', { name: 'Custom' })).toBeChecked();
@@ -922,10 +1031,10 @@ test('persists a six-phase custom Reward schedule by phase marker', async ({
   ).toHaveValue('#123456');
   await expect(
     options.getByLabel('Side 1 Bonus Phase background image'),
-  ).toHaveValue(/^direct:/u);
+  ).toHaveAttribute('value', /^direct:/u);
   await expect(
     options.getByLabel('Side 1 Bonus Phase ambient audio'),
-  ).toHaveValue('role:bonus ambience');
+  ).toHaveAttribute('value', 'role:bonus ambience');
   await options.getByRole('tab', { name: 'Phases' }).click();
   for (const index of [1, 2, 3, 5]) {
     await options
@@ -972,9 +1081,11 @@ test('completes a Workflow with a local environment and Reward Dice', async ({
   await options.getByRole('button', { name: 'Detailed setup' }).click();
   await options.getByLabel('Workflow name').fill('Rewarded focus');
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
-  await options.getByLabel('Background image').selectOption({
-    label: 'reward-background.png',
-  });
+  await selectAssetPickerOption(
+    options,
+    'Background image',
+    'reward-background.png',
+  );
   await options.getByRole('button', { name: 'Add phase' }).click();
   await options.getByRole('button', { name: /^Select Phase 2 ·/u }).click();
   await options.getByLabel('Phase 2 type').selectOption('break');
@@ -988,7 +1099,7 @@ test('completes a Workflow with a local environment and Reward Dice', async ({
   await options.getByLabel('Reward side 2 icon').fill('🧘');
   await options.getByLabel('Reward side 2 title').fill('Stretch');
   await options.getByRole('button', { name: 'Save workflow' }).click();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await expect(
     options.getByRole('button', { name: 'Open Rewarded focus' }),
   ).toBeVisible();
@@ -1031,7 +1142,7 @@ test('completes a Workflow with a local environment and Reward Dice', async ({
   await expect(
     focus.getByRole('dialog', { name: 'Reward unlocked' }),
   ).toHaveCount(0);
-  await focus.getByRole('button', { name: 'Close Workflow Studio' }).click();
+  await focus.getByRole('button', { name: 'Focus', exact: true }).click();
   const reward = focus.getByRole('dialog', { name: 'Reward unlocked' });
   await expect(reward).toBeVisible({ timeout: 15_000 });
   const sidePanel = await context.newPage();
@@ -1108,7 +1219,9 @@ test('completes a Workflow with a local environment and Reward Dice', async ({
   await expect(rollDice).toHaveCSS('background-color', 'rgb(255, 210, 150)');
   await rollDice.hover();
   await expect(rollDice).toHaveCSS('background-color', 'rgb(242, 184, 107)');
-  await rollDice.evaluate((element: HTMLButtonElement) => element.focus());
+  await rollDice.evaluate((element: HTMLButtonElement) => {
+    element.focus();
+  });
   await focus.mouse.move(0, 0);
   const rollBounds = await rollDice.boundingBox();
   if (rollBounds === null) throw new Error('Roll dice has no bounds.');

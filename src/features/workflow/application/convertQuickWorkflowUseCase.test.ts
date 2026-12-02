@@ -4,7 +4,10 @@ import { createWorkflow } from '../domain/createWorkflow';
 import { createWorkflowId } from '../domain/Workflow';
 import type { QuickWorkflow } from '../domain/QuickWorkflow';
 import type { WorkflowConversionUnitOfWork } from './WorkflowConversionUnitOfWork';
-import { convertQuickWorkflowUseCase } from './convertQuickWorkflowUseCase';
+import {
+  convertQuickWorkflowUseCase,
+  materializeQuickWorkflowAsDetailed,
+} from './convertQuickWorkflowUseCase';
 import { InMemoryWorkflowRepository } from './testing/InMemoryWorkflowRepository';
 
 function quick(id = 'quick', name = 'Focus rhythm'): QuickWorkflow {
@@ -83,6 +86,59 @@ function memoryUnitOfWork(
 }
 
 describe('convertQuickWorkflowUseCase', () => {
+  test('materializes an unsaved four-cycle Quick input as eight Detailed phases without persistence', () => {
+    const result = materializeQuickWorkflowAsDetailed({
+      mode: 'quick',
+      id: 'new-quick',
+      name: 'Unsaved rhythm',
+      configuration: {
+        cycleCount: 4,
+        focus: { durationSeconds: 1_500, environment: {} },
+        shortBreak: { durationSeconds: 300, environment: {} },
+        longBreak: {
+          durationSeconds: 900,
+          frequency: 2,
+          environment: { backgroundColor: '#123456' },
+        },
+        rewardDice: {
+          frequency: 2,
+          sides: [
+            { icon: 'tea', title: 'Tea', weight: 25 },
+            { icon: 'walk', title: 'Walk', weight: 75 },
+          ],
+        },
+      },
+    });
+
+    expect(result.mode).toBe('detailed');
+    expect(result.phases).toHaveLength(8);
+    expect(result.phases.map(({ type }) => type)).toEqual([
+      'focus',
+      'break',
+      'focus',
+      'break',
+      'focus',
+      'break',
+      'focus',
+      'break',
+    ]);
+    expect(result.phases[3]).toMatchObject({
+      durationSeconds: 900,
+      environment: { backgroundColor: '#123456' },
+    });
+    expect(result.phases[7]).toMatchObject({ durationSeconds: 900 });
+    expect(result.rewardDice).toMatchObject({
+      schedule: {
+        type: 'frequency',
+        triggerPhaseType: 'break',
+        frequency: 2,
+      },
+      sides: [
+        { icon: 'tea', title: 'Tea' },
+        { icon: 'walk', title: 'Walk' },
+      ],
+    });
+  });
   test('materializes an executable-equivalent Detailed replacement at the beginning of its group', async () => {
     const firstDetailed = detailed('detailed-1', 'Detailed one');
     const source = quick();

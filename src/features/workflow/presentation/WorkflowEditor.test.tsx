@@ -4,6 +4,7 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -73,7 +74,115 @@ async function openPhaseActions(
   return { trigger, menu: screen.getByRole('menu') };
 }
 
+async function chooseAsset(label: string, option: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(screen.getByRole('menuitemradio', { name: option }));
+}
+
 describe('WorkflowEditor', () => {
+  test('starts a Detailed draft with the approved deterministic name and placeholder', () => {
+    render(
+      <WorkflowEditor
+        workflowId="new-detailed"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    expect(screen.getByLabelText('Workflow name')).toHaveValue(
+      'Untitled workflow',
+    );
+    expect(screen.getByLabelText('Workflow name')).toHaveAttribute(
+      'placeholder',
+      'Enter workflow name',
+    );
+  });
+
+  test('exposes Detailed as selected and explains disabled reverse conversion', async () => {
+    const user = userEvent.setup();
+    render(
+      <WorkflowEditor
+        workflowId="saved"
+        workflow={createWorkflow({
+          id: 'saved',
+          name: 'Saved',
+          phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+        })}
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    expect(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    ).toHaveAttribute('aria-checked', 'true');
+    const reverse = screen.getByRole('menuitemradio', { name: /Quick setup/u });
+    expect(reverse).toHaveAttribute('aria-disabled', 'true');
+    reverse.focus();
+    expect(reverse).toHaveFocus();
+    expect(
+      screen.getByText('Reverse conversion to Quick setup is not supported.'),
+    ).toBeVisible();
+  });
+
+  test('supports arrow, Home and End navigation in the setup mode menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <WorkflowEditor
+        workflowId="saved"
+        workflow={createWorkflow({
+          id: 'saved',
+          name: 'Saved',
+          phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+        })}
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    await user.keyboard('{End}');
+    expect(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    ).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(
+      screen.getByRole('menuitemradio', { name: /Quick setup/u }),
+    ).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    ).toHaveFocus();
+  });
+
+  test('updates the Detailed dirty baseline only after a successful save', async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    const onSave = vi
+      .fn<(input: CreateWorkflowInput) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('Storage unavailable.'))
+      .mockResolvedValueOnce();
+    render(
+      <WorkflowEditor
+        workflowId="workflow-1"
+        assets={[]}
+        onSave={onSave}
+        onDirtyChange={onDirtyChange}
+      />,
+    );
+    await user.clear(screen.getByLabelText('Workflow name'));
+    await user.type(screen.getByLabelText('Workflow name'), 'Detailed draft');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole('button', { name: 'Save workflow' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Storage unavailable.',
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole('button', { name: 'Save workflow' }));
+    await screen.findByText('Workflow saved');
+    await waitFor(() => {
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
+  });
   test('keeps Add phase outside the ordered sequence and describes Phase metadata', () => {
     render(
       <WorkflowEditor
@@ -1297,14 +1406,10 @@ describe('WorkflowEditor', () => {
       />,
     );
 
-    await user.selectOptions(
-      screen.getByLabelText('Side 1 Bonus Phase background image'),
-      'direct:image-1',
-    );
-    await user.selectOptions(
-      screen.getByLabelText('Side 1 Bonus Phase ambient audio'),
-      'role:ambient',
-    );
+    await user.click(screen.getByRole('tab', { name: 'Reward Dice' }));
+
+    await chooseAsset('Side 1 Bonus Phase background image', 'Forest');
+    await chooseAsset('Side 1 Bonus Phase ambient audio', 'Ambient — Rain');
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
 
     expect(
@@ -1445,11 +1550,9 @@ describe('WorkflowEditor', () => {
       />,
     );
 
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Deep work');
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      `direct:${image.id}`,
-    );
+    await chooseAsset('Background image', 'Forest');
     await user.click(screen.getByRole('button', { name: 'Add phase' }));
     await user.click(
       screen.getByRole('button', { name: /^Select Phase 2 ·/u }),

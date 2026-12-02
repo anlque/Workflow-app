@@ -8,6 +8,8 @@ import {
   expect,
   expireActiveSessionDeadline,
   openNewWorkflow,
+  openWorkflowLibrary,
+  selectAssetPickerOption,
   test,
 } from './extensionFixture';
 
@@ -342,7 +344,7 @@ test('real Focus and Side Panel Session states have no detectable axe violations
       .fill('0.5');
   }
   await options.getByRole('button', { name: 'Save workflow' }).click();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
 
   const focus = await context.newPage();
   const sidePanel = await context.newPage();
@@ -473,11 +475,11 @@ test('Workflow Studio shell is responsive without horizontal overflow', async ({
     options.getByRole('button', { name: 'Focus', exact: true }),
   ).toBeVisible();
   await expect(
-    options.getByRole('button', { name: 'Back to workflows' }),
+    options.getByRole('button', { name: 'Switch workflow' }),
   ).toContainText('Switch workflow');
-  await expect(
-    options.locator('.workflow-studio-shell__mode-indicator'),
-  ).toHaveText('Detailed setup');
+  await expect(options.getByRole('button', { name: 'Setup mode' })).toHaveText(
+    'Detailed setup',
+  );
   await expect(
     options.getByRole('button', { name: /side panel/iu }),
   ).toHaveCount(0);
@@ -638,7 +640,7 @@ test('Detailed Studio preview and phase sequence stay usable across supported wi
   await options.setViewportSize({ width: 1280, height: 800 });
   await options.goto(extensionUrls.options);
 
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(options);
   await options.getByRole('button', { name: 'Open Balanced Flow' }).click();
 
   const sequence = options.getByRole('list', { name: 'Phase sequence' });
@@ -824,7 +826,7 @@ test('Quick Reward drawer anchors its footer and scrolls long side lists', async
   const options = await context.newPage();
   await options.setViewportSize({ width: 1280, height: 800 });
   await options.goto(extensionUrls.options);
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options.getByRole('tab', { name: 'Workflows' }).click();
   await options.getByRole('button', { name: 'New workflow' }).click();
   await options.getByRole('button', { name: 'Quick setup' }).click();
   await options.getByLabel('Use Reward Dice').check();
@@ -847,11 +849,7 @@ test('Quick Reward drawer anchors its footer and scrolls long side lists', async
   );
 
   for (let index = 0; index < 8; index += 1) {
-    await footer
-      .getByRole('button', { name: 'Add side' })
-      .evaluate((button) => {
-        (button as HTMLButtonElement).click();
-      });
+    await drawer.getByRole('button', { name: 'Add side' }).click();
   }
   await expect(drawer.getByLabel('Reward side 10 title')).toBeAttached();
   expect(
@@ -893,19 +891,17 @@ test('Asset Role dialog has no detectable axe violations', async ({
   await expect(
     options.getByRole('listitem', { name: 'Image: role-image.png' }),
   ).toContainText('Backdrop');
-  await options.getByRole('tab', { name: 'Workflows' }).click();
-  const backToWorkflows = options.getByRole('button', {
-    name: 'Back to workflows',
-  });
-  if (await backToWorkflows.isVisible()) await backToWorkflows.click();
+  await openWorkflowLibrary(options);
   await expect(
     options.getByRole('button', { name: 'New workflow' }),
   ).toBeVisible();
   await options.getByRole('button', { name: 'New workflow' }).click();
   await options.getByRole('button', { name: 'Detailed setup' }).click();
-  await expect(
-    options.getByRole('option', { name: 'Backdrop — role-image.png' }),
-  ).toHaveCount(1);
+  await selectAssetPickerOption(
+    options,
+    'Background image',
+    'Backdrop — role-image.png',
+  );
   await expectNoAccessibilityViolations(options);
 });
 

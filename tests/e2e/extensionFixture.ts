@@ -8,11 +8,28 @@ export type ExtensionUrls = Readonly<{
   focus: string;
 }>;
 
-export async function openNewWorkflow(page: Page): Promise<void> {
-  const back = page.getByRole('button', { name: 'Back to workflows' });
+export async function openWorkflowLibrary(page: Page): Promise<void> {
+  const workflows = page.getByRole('tab', { name: 'Workflows' });
   const create = page.getByRole('button', { name: 'New workflow' });
-  await back.or(create).waitFor();
-  if (await back.isVisible()) await back.click();
+  await workflows.click();
+  if (!(await create.isVisible())) await workflows.click();
+  await create.waitFor();
+}
+
+export async function selectAssetPickerOption(
+  page: Page,
+  label: string,
+  option: string,
+): Promise<void> {
+  await page.getByRole('button', { name: label }).click();
+  await page.getByRole('menuitemradio', { name: option }).click();
+}
+
+export async function openNewWorkflow(page: Page): Promise<void> {
+  const create = page.getByRole('button', { name: 'New workflow' });
+  const workflows = page.getByRole('tab', { name: 'Workflows' });
+  await workflows.or(create).waitFor();
+  if (!(await create.isVisible())) await openWorkflowLibrary(page);
   await create.click();
 }
 

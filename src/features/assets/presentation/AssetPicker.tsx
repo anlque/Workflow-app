@@ -1,6 +1,14 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 
-import { Button, Select } from '@/shared';
+import { Button, Icon } from '@/shared';
 
 import {
   assetRoleKey,
@@ -42,7 +50,11 @@ export function AssetPicker({
     'idle' | 'committing' | 'synchronizing' | 'recovery'
   >('idle');
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const uploadPending = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const menuId = useId();
   const directAssets = assets.filter((asset) => asset.kind === kind);
   const roleAssets = directAssets.flatMap((asset) =>
     asset.role === undefined ? [] : [{ asset, role: asset.role }],
@@ -71,6 +83,53 @@ export function AssetPicker({
     kind === 'image'
       ? 'image/png,image/jpeg,image/webp'
       : 'audio/mpeg,audio/ogg,audio/wav';
+
+  useEffect(() => {
+    if (!open) return undefined;
+    queueMicrotask(() => {
+      rootRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')
+        ?.focus();
+    });
+    const closeOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+      rootRef.current
+        ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
+        ?.focus();
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
+  function handleMenuKey(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[role^="menuitem"]:not(:disabled)',
+      ),
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? items.length - 1
+          : event.key === 'ArrowDown'
+            ? (current + 1 + items.length) % items.length
+            : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
 
   async function synchronize(): Promise<void> {
     if (onSynchronizeUpload === undefined) return;
@@ -109,58 +168,123 @@ export function AssetPicker({
   }
 
   return (
-    <div className="asset-picker">
-      <Select
-        label={visibleLabel ?? label}
-        aria-label={label}
+    <div className="asset-picker" ref={rootRef}>
+      <span className="field__label">{visibleLabel ?? label}</span>
+      <Button
+        type="button"
+        variant="secondary"
+        className="asset-picker__trigger"
         value={selectedToken}
-        onChange={(event) => {
-          onChange(
-            event.target.value === ''
-              ? undefined
-              : options.get(event.target.value),
-          );
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => {
+          setOpen((value) => !value);
         }}
       >
-        <option value="">None</option>
-        <optgroup label="Choose Asset directly">
+        <span>
+          {value === undefined
+            ? 'None'
+            : value.type === 'direct'
+              ? (directAssets.find(({ id }) => id === value.assetId)?.name ??
+                'Unavailable asset')
+              : `${value.role}${unavailableRole === undefined ? '' : ' — unavailable'}`}
+        </span>
+        <Icon name="arrowDown" size={14} />
+      </Button>
+      {open ? (
+        <div
+          className="asset-picker__menu"
+          id={menuId}
+          role="menu"
+          onKeyDown={handleMenuKey}
+        >
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={value === undefined}
+            onClick={() => {
+              onChange(undefined);
+              setOpen(false);
+              rootRef.current
+                ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
+                ?.focus();
+            }}
+          >
+            None
+          </button>
+          <p className="asset-picker__group-label">Choose Asset directly</p>
           {directAssets.map((asset) => (
-            <option key={asset.id} value={`direct:${asset.id}`}>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={selectedToken === `direct:${asset.id}`}
+              key={asset.id}
+              onClick={() => {
+                onChange({ type: 'direct', assetId: asset.id });
+                setOpen(false);
+                rootRef.current
+                  ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
+                  ?.focus();
+              }}
+            >
               {asset.name}
-            </option>
+            </button>
           ))}
-        </optgroup>
-        <optgroup label="Follow Role">
+          <p className="asset-picker__group-label">Follow Role</p>
           {roleAssets.map(({ asset, role }) => (
-            <option key={asset.id} value={`role:${assetRoleKey(role)}`}>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={selectedToken === `role:${assetRoleKey(role)}`}
+              key={asset.id}
+              onClick={() => {
+                onChange({ type: 'role', role });
+                setOpen(false);
+                rootRef.current
+                  ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
+                  ?.focus();
+              }}
+            >
               {role} — {asset.name}
-            </option>
+            </button>
           ))}
           {unavailableRole === undefined ? null : (
-            <option value={selectedToken}>
+            <button type="button" role="menuitemradio" aria-checked disabled>
               {unavailableRole} — unavailable
-            </option>
+            </button>
           )}
-        </optgroup>
-      </Select>
-      {onUpload === undefined || onSynchronizeUpload === undefined ? null : (
-        <div className="asset-picker__upload">
-          <label className="button button--quiet asset-upload">
-            {uploadState === 'committing'
-              ? 'Adding…'
-              : uploadState === 'synchronizing'
-                ? 'Refreshing…'
-                : `Upload ${kind}`}
-            <input
-              type="file"
-              accept={accept}
-              aria-label={`Upload ${kind}`}
+          {onUpload === undefined ||
+          onSynchronizeUpload === undefined ? null : (
+            <button
+              type="button"
+              role="menuitem"
               disabled={uploadState !== 'idle'}
-              onChange={(event) => {
-                void upload(event);
-              }}
-            />
-          </label>
+              onClick={() => inputRef.current?.click()}
+            >
+              {uploadState === 'committing'
+                ? 'Adding…'
+                : uploadState === 'synchronizing'
+                  ? 'Refreshing…'
+                  : `Upload new ${kind}…`}
+            </button>
+          )}
+        </div>
+      ) : null}
+      {onUpload === undefined || onSynchronizeUpload === undefined ? null : (
+        <div className="asset-picker__upload asset-picker__upload--hidden">
+          <input
+            ref={inputRef}
+            type="file"
+            tabIndex={-1}
+            accept={accept}
+            aria-label={`Upload ${kind}`}
+            disabled={uploadState !== 'idle'}
+            onChange={(event) => {
+              void upload(event);
+            }}
+          />
           {uploadState === 'recovery' ? (
             <Button
               type="button"

@@ -4,6 +4,7 @@ import type { AssetReference } from '../domain/Environment';
 import type { QuickWorkflow } from '../domain/QuickWorkflow';
 import type { CreateWorkflowInput } from '../domain/Workflow';
 import { parseQuickIntegerInRange } from './quickDraftParsing';
+import { normalizeRewardWeights } from './rewardWeightPresentation';
 import {
   minutesToDurationSeconds,
   normalizedDurationMinutes,
@@ -51,6 +52,17 @@ export type QuickWorkflowDraftValidation =
     }>
   | Readonly<{ valid: false; errors: QuickWorkflowDraftErrors }>;
 
+export function parseRewardProbabilityTenths(value: string): number | null {
+  const normalized = value.trim();
+  if (!/^(?:100(?:\.0)?|(?:[1-9]?\d)(?:\.\d)?)$/u.test(normalized)) {
+    return null;
+  }
+  const units = Number(normalized) * 10;
+  return Number.isSafeInteger(units) && units >= 1 && units <= 1_000
+    ? units
+    : null;
+}
+
 function key(): string {
   return crypto.randomUUID();
 }
@@ -77,7 +89,7 @@ export function createQuickWorkflowDraft(
   const configuration = workflow?.configuration;
   return {
     id: workflow?.id ?? workflowId,
-    name: workflow?.name ?? '',
+    name: workflow?.name ?? 'Untitled workflow',
     cycleCount: String(configuration?.cycleCount ?? 4),
     focus: environmentDraft('25', configuration?.focus),
     shortBreak: environmentDraft('5', configuration?.shortBreak),
@@ -89,15 +101,25 @@ export function createQuickWorkflowDraft(
     rewardDice: {
       enabled: configuration?.rewardDice !== undefined,
       frequency: String(configuration?.rewardDice?.frequency ?? 1),
-      sides: configuration?.rewardDice?.sides.map((side) => ({
-        key: key(),
-        icon: side.icon,
-        title: side.title,
-        weight: side.weight === undefined ? '' : String(side.weight),
-      })) ?? [
-        { key: key(), icon: '', title: '', weight: '' },
-        { key: key(), icon: '', title: '', weight: '' },
-      ],
+      sides:
+        configuration?.rewardDice === undefined
+          ? [
+              { key: key(), icon: '', title: '', weight: '50' },
+              { key: key(), icon: '', title: '', weight: '50' },
+            ]
+          : (() => {
+              const weights = normalizeRewardWeights(
+                configuration.rewardDice.sides.map((side) =>
+                  side.weight === undefined ? '' : String(side.weight),
+                ),
+              );
+              return configuration.rewardDice.sides.map((side, index) => ({
+                key: key(),
+                icon: side.icon,
+                title: side.title,
+                weight: weights[index] ?? '',
+              }));
+            })(),
     },
   };
 }
@@ -161,29 +183,40 @@ export function validateQuickWorkflowDraft(
   if (draft.rewardDice.enabled && draft.rewardDice.sides.length < 2) {
     errors['reward:sides'] = 'Reward Dice needs at least two sides.';
   }
-  const usesWeights =
-    draft.rewardDice.enabled &&
-    draft.rewardDice.sides.some(({ weight }) => weight.trim() !== '');
-  const sides = draft.rewardDice.sides.map((side) => {
+  const probabilityTenths = draft.rewardDice.sides.map(({ weight }) =>
+    parseRewardProbabilityTenths(weight),
+  );
+  const probabilitiesValid = probabilityTenths.every(
+    (probability) => probability !== null,
+  );
+  const probabilityTotalTenths = probabilityTenths.reduce<number>(
+    (total, probability) => total + (probability ?? 0),
+    0,
+  );
+  const sides = draft.rewardDice.sides.map((side, index) => {
     if (draft.rewardDice.enabled && side.icon.trim() === '')
       errors[`reward:${side.key}:icon`] = 'Icon is required.';
     if (draft.rewardDice.enabled && side.title.trim() === '')
       errors[`reward:${side.key}:title`] = 'Title is required.';
-    const weight = side.weight.trim() === '' ? undefined : Number(side.weight);
-    if (
-      draft.rewardDice.enabled &&
-      usesWeights &&
-      (weight === undefined || !Number.isFinite(weight) || weight <= 0)
-    ) {
+    const sideProbabilityTenths = probabilityTenths[index] ?? null;
+    if (draft.rewardDice.enabled && sideProbabilityTenths === null) {
       errors[`reward:${side.key}:weight`] =
-        'Enter a positive weight for every side.';
+        'Enter a probability from 0.1 to 100 with at most one decimal place.';
     }
     return {
       icon: side.icon.trim(),
       title: side.title.trim(),
-      ...(weight === undefined ? {} : { weight }),
+      weight: (sideProbabilityTenths ?? 10) / 10,
     };
   });
+  if (
+    draft.rewardDice.enabled &&
+    probabilitiesValid &&
+    probabilityTotalTenths !== 1_000
+  ) {
+    errors['reward:probabilityTotal'] =
+      'Reward side probabilities must total 100%.';
+  }
   if (Object.keys(errors).length > 0) return { valid: false, errors };
   return {
     valid: true,

@@ -16,17 +16,21 @@ export type QuickRhythmPresentationInput = Readonly<{
   }>;
 }>;
 
-export type QuickRhythmCycle = Readonly<{
-  cycleNumber: number;
+export type QuickRhythmGroup = Readonly<{
+  count: number;
   focusDurationMinutes: string;
   breakType: 'Short break' | 'Long break';
   breakDurationMinutes: string;
-  rewardAfterCycle: boolean;
+}>;
+
+export type QuickRhythmPresentation = Readonly<{
+  groups: readonly QuickRhythmGroup[];
+  rewardCycles: readonly number[];
 }>;
 
 export function createQuickRhythmPresentation(
   input: QuickRhythmPresentationInput,
-): readonly QuickRhythmCycle[] | null {
+): QuickRhythmPresentation | null {
   const cycleCount = parseQuickIntegerInRange(input.cycleCount, 1, 20);
   const longBreakFrequency = input.longBreak.enabled
     ? parseQuickIntegerInRange(input.longBreak.frequency, 1, cycleCount ?? 0)
@@ -46,19 +50,39 @@ export function createQuickRhythmPresentation(
     return null;
   }
 
-  return Array.from({ length: cycleCount }, (_, index) => {
-    const cycleNumber = index + 1;
-    const isLongBreak =
-      longBreakFrequency !== null && cycleNumber % longBreakFrequency === 0;
-    return {
-      cycleNumber,
-      focusDurationMinutes: input.focusDurationMinutes,
-      breakType: isLongBreak ? 'Long break' : 'Short break',
-      breakDurationMinutes: isLongBreak
-        ? input.longBreak.durationMinutes
-        : input.shortBreakDurationMinutes,
-      rewardAfterCycle:
-        rewardFrequency !== null && cycleNumber % rewardFrequency === 0,
-    };
-  });
+  const longBreakCount =
+    longBreakFrequency === null
+      ? 0
+      : Math.floor(cycleCount / longBreakFrequency);
+  const shortBreakCount = cycleCount - longBreakCount;
+  return {
+    groups: [
+      ...(shortBreakCount === 0
+        ? []
+        : [
+            {
+              count: shortBreakCount,
+              focusDurationMinutes: input.focusDurationMinutes,
+              breakType: 'Short break' as const,
+              breakDurationMinutes: input.shortBreakDurationMinutes,
+            },
+          ]),
+      ...(longBreakCount === 0
+        ? []
+        : [
+            {
+              count: longBreakCount,
+              focusDurationMinutes: input.focusDurationMinutes,
+              breakType: 'Long break' as const,
+              breakDurationMinutes: input.longBreak.durationMinutes,
+            },
+          ]),
+    ],
+    rewardCycles:
+      rewardFrequency === null
+        ? []
+        : Array.from({ length: cycleCount }, (_, index) => index + 1).filter(
+            (cycleNumber) => cycleNumber % rewardFrequency === 0,
+          ),
+  };
 }

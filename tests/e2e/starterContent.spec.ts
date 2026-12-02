@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { expect, test } from './extensionFixture';
+import { expect, openWorkflowLibrary, test } from './extensionFixture';
 
 const starterAssetNames = [
   'Mosswood Canopy',
@@ -121,6 +121,9 @@ test('seeds starter Assets once and does not restore a retired Asset', async ({
       workflows: 3,
     });
 
+  await options
+    .getByRole('button', { name: 'More actions for Mosswood Canopy' })
+    .click();
   await options.getByRole('button', { name: 'Retire Mosswood Canopy' }).click();
   await options.getByRole('button', { name: 'Review usage' }).click();
   await options.getByRole('button', { name: 'Continue' }).click();
@@ -192,7 +195,7 @@ test('seeds three ordinary offline Workflows once and does not restore a deleted
 
   const options = await context.newPage();
   await options.goto(extensionUrls.options);
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(options);
   for (const workflow of starterWorkflows) {
     await expect(
       options.getByRole('button', { name: `Open ${workflow.name}` }),
@@ -203,12 +206,15 @@ test('seeds three ordinary offline Workflows once and does not restore a deleted
   await options.getByRole('button', { name: 'Save workflow' }).click();
   await expect(options.getByRole('status')).toHaveText('Workflow saved');
 
-  await options.getByRole('tab', { name: 'Settings' }).click();
+  await openWorkflowLibrary(options);
   const downloadPromise = options.waitForEvent('download');
-  await options.getByRole('button', { name: 'Export workflow' }).click();
+  await options
+    .getByRole('button', { name: 'Export Personal Quick Focus' })
+    .click();
   await downloadPromise;
-  await options.getByRole('tab', { name: 'Workflows' }).click();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await options
+    .getByRole('button', { name: 'More actions for Personal Quick Focus' })
+    .click();
   await options
     .getByRole('button', { name: 'Delete Personal Quick Focus' })
     .click();
@@ -220,7 +226,7 @@ test('seeds three ordinary offline Workflows once and does not restore a deleted
   await restartExtension(context, options);
   const reopened = await context.newPage();
   await reopened.goto(extensionUrls.options);
-  await reopened.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(reopened);
   await expect(
     reopened.getByRole('button', { name: 'Open Personal Quick Focus' }),
   ).toHaveCount(0);

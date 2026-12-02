@@ -3,6 +3,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 import {
   expect,
   expireActiveSessionDeadline,
+  openNewWorkflow,
+  openWorkflowLibrary,
   test,
   type ExtensionUrls,
 } from './extensionFixture';
@@ -12,18 +14,14 @@ async function createWorkflow(
   name: string,
   durationMinutes: number,
 ): Promise<void> {
-  const back = options.getByRole('button', { name: 'Back to workflows' });
-  const create = options.getByRole('button', { name: 'New workflow' });
-  await back.or(create).waitFor();
-  if (await back.isVisible()) await back.click();
-  await create.click();
+  await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Detailed setup' }).click();
   await options.getByLabel('Workflow name').fill(name);
   await options
     .getByLabel('Phase 1 duration in minutes')
     .fill(String(durationMinutes));
   await options.getByRole('button', { name: 'Save workflow' }).click();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(options);
   await expect(
     options.getByRole('button', { name: `Open ${name}` }),
   ).toBeVisible();
@@ -122,8 +120,7 @@ test('restores a final Bonus Reward Phase and completes only after its deadline'
 }) => {
   const options = await context.newPage();
   await options.goto(extensionUrls.options);
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
-  await options.getByRole('button', { name: 'New workflow' }).click();
+  await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Detailed setup' }).click();
   await options.getByLabel('Workflow name').fill('Final reward restore');
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
@@ -151,7 +148,7 @@ test('restores a final Bonus Reward Phase and completes only after its deadline'
       .fill('0.5');
   }
   await options.getByRole('button', { name: 'Save workflow' }).click();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(options);
   await expect(
     options.getByRole('button', { name: 'Open Final reward restore' }),
   ).toBeVisible();

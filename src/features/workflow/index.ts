@@ -68,6 +68,7 @@ export { reorderWorkflowsUseCase } from './application/reorderWorkflowsUseCase';
 export { updateWorkflowUseCase } from './application/updateWorkflowUseCase';
 export {
   convertQuickWorkflowUseCase,
+  materializeQuickWorkflowAsDetailed,
   type ConvertQuickWorkflowInput,
 } from './application/convertQuickWorkflowUseCase';
 export type {

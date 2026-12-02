@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { assetRoleKey, type AssetId, type AssetRole } from '@/features/assets';
 
@@ -124,7 +124,7 @@ function initialDraft(workflowId: string, workflow?: Workflow): WorkflowDraft {
   const schedule = workflow?.rewardDice?.schedule;
   return {
     id: workflow?.id ?? workflowId,
-    name: workflow?.name ?? '',
+    name: workflow?.name ?? 'Untitled workflow',
     phases,
     rewardDice: {
       enabled: workflow?.rewardDice !== undefined,
@@ -421,8 +421,16 @@ export function validateWorkflowDraft(
   };
 }
 
-export function useWorkflowEditor(workflowId: string, workflow?: Workflow) {
-  const [draft, setDraft] = useState(() => initialDraft(workflowId, workflow));
+export function useWorkflowEditor(
+  workflowId: string,
+  workflow?: Workflow,
+  initiallyDirty = false,
+) {
+  const initial = useRef(initialDraft(workflowId, workflow));
+  const [draft, setDraft] = useState(initial.current);
+  const [baseline, setBaseline] = useState<string | null>(() =>
+    initiallyDirty ? null : JSON.stringify(initial.current),
+  );
   const rewardAfterPhaseKeys =
     draft.rewardDice.scheduleMode === 'custom'
       ? draft.rewardDice.customPhaseKeys
@@ -459,6 +467,10 @@ export function useWorkflowEditor(workflowId: string, workflow?: Workflow) {
 
   return {
     draft,
+    dirty: baseline === null || JSON.stringify(draft) !== baseline,
+    markSaved(): void {
+      setBaseline(JSON.stringify(draft));
+    },
     rewardAfterPhaseKeys,
     applyAssetReferenceTransform(transform: AssetReferenceTransform): void {
       setDraft((current) => ({

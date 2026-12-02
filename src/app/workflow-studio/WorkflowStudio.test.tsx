@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, test, vi } from 'vitest';
@@ -41,6 +41,23 @@ function deferred<T>() {
     reject = rejectPromise;
   });
   return { promise, resolve, reject };
+}
+
+async function chooseAsset(label: string, option: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(screen.getByRole('menuitemradio', { name: option }));
+}
+
+async function discardPendingNavigation(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  const dialog = screen.queryByRole('dialog', { name: 'Discard changes?' });
+  if (dialog !== null) {
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Discard changes' }),
+    );
+  }
 }
 
 const imageAsset = createAsset({
@@ -129,6 +146,160 @@ function dependencies(
 }
 
 describe('WorkflowStudio', () => {
+  test('searches the grouped Workflow switcher and selects without opening the library', async () => {
+    const user = userEvent.setup();
+    const quick = createWorkflow({
+      mode: 'quick',
+      id: 'quick-switch',
+      name: 'Quick ritual',
+      configuration: {
+        cycleCount: 1,
+        focus: { durationSeconds: 60, environment: {} },
+        shortBreak: { durationSeconds: 30, environment: {} },
+      },
+    });
+    const detailed = createWorkflow({
+      id: 'detailed-switch',
+      name: 'Detailed ritual',
+      phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+    });
+    render(
+      <WorkflowStudio
+        dependencies={dependencies({
+          load: () =>
+            Promise.resolve({
+              workflows: [quick, detailed],
+              assets: [],
+              settings: {
+                ...defaultSettings,
+                lastSelectedWorkflowId: quick.id,
+              },
+            }),
+        })}
+      />,
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Switch workflow',
+    });
+    await user.click(trigger);
+    const switcher = screen.getByRole('menu', { name: 'Choose workflow' });
+    expect(switcher.parentElement).toBe(document.body);
+    expect(within(switcher).getByText('Quick setup')).toBeVisible();
+    expect(within(switcher).getByText('Detailed setup')).toBeVisible();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      within(switcher).getByRole('menuitemradio', { name: 'Quick ritual' }),
+    ).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.click(trigger);
+    const reopenedSwitcher = screen.getByRole('menu', {
+      name: 'Choose workflow',
+    });
+    await user.type(
+      within(reopenedSwitcher).getByPlaceholderText('Search workflows'),
+      'detailed',
+    );
+    expect(within(reopenedSwitcher).queryByText('Quick ritual')).toBeNull();
+    await user.click(
+      within(reopenedSwitcher).getByRole('menuitemradio', {
+        name: 'Detailed ritual',
+      }),
+    );
+    expect(screen.getByLabelText('Workflow name')).toHaveValue(
+      'Detailed ritual',
+    );
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Switch workflow' }),
+      ).toHaveFocus();
+    });
+  });
+
+  test('keeps a dirty Detailed workflow selected on Stay and restores switcher focus', async () => {
+    const user = userEvent.setup();
+    const first = createWorkflow({
+      id: 'first-detailed',
+      name: 'First detailed',
+      phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+    });
+    const second = createWorkflow({
+      id: 'second-detailed',
+      name: 'Second detailed',
+      phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+    });
+    render(
+      <WorkflowStudio
+        dependencies={dependencies({
+          load: () =>
+            Promise.resolve({
+              workflows: [first, second],
+              assets: [],
+              settings: {
+                ...defaultSettings,
+                lastSelectedWorkflowId: first.id,
+              },
+            }),
+        })}
+      />,
+    );
+    const name = await screen.findByLabelText('Workflow name');
+    await user.clear(name);
+    await user.type(name, 'Unsaved first');
+    await user.click(screen.getByRole('button', { name: 'Switch workflow' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: 'Second detailed' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(screen.getByLabelText('Workflow name')).toHaveValue('Unsaved first');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Switch workflow' }),
+      ).toHaveFocus();
+    });
+  });
+
+  test('protects a dirty Detailed draft from beforeunload until save succeeds', async () => {
+    const user = userEvent.setup();
+    const workflow = createWorkflow({
+      id: 'before-unload',
+      name: 'Before unload baseline',
+      phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+    });
+    render(
+      <WorkflowStudio
+        dependencies={dependencies({
+          load: () =>
+            Promise.resolve({
+              workflows: [workflow],
+              assets: [],
+              settings: {
+                ...defaultSettings,
+                lastSelectedWorkflowId: workflow.id,
+              },
+            }),
+        })}
+      />,
+    );
+    await screen.findByLabelText('Workflow name');
+    const cleanEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(cleanEvent);
+    expect(cleanEvent.defaultPrevented).toBe(false);
+    await user.clear(screen.getByLabelText('Workflow name'));
+    await user.type(screen.getByLabelText('Workflow name'), 'Before unload');
+    const dirtyEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyEvent);
+    expect(dirtyEvent.defaultPrevented).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Save workflow' }));
+    await screen.findByText('Workflow saved');
+    await waitFor(() => {
+      const savedEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(savedEvent);
+      expect(savedEvent.defaultPrevented).toBe(false);
+    });
+  });
   test('composes real Workflow usage summaries for the Asset Library', async () => {
     const user = userEvent.setup();
     const workflow = createWorkflow({
@@ -202,7 +373,7 @@ describe('WorkflowStudio', () => {
     );
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
+      await screen.findByRole('tab', { name: 'Workflows' }),
     );
 
     expect(
@@ -261,9 +432,7 @@ describe('WorkflowStudio', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
-    );
+    await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
     await user.click(
       screen.getByRole('button', { name: 'Export Package workflow' }),
     );
@@ -352,10 +521,9 @@ describe('WorkflowStudio', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'New workflow',
     );
-    expect(screen.queryByRole('button', { name: 'Quick setup' })).toBeNull();
-    expect(screen.getByText('Quick setup')).toHaveClass(
-      'workflow-studio-shell__mode-indicator',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Setup mode' }),
+    ).toHaveTextContent('Quick setup');
   });
 
   test('limits editor chrome actions to the visible editor context', async () => {
@@ -387,25 +555,26 @@ describe('WorkflowStudio', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Chrome workflow',
     );
-    expect(screen.queryByRole('button', { name: 'Detailed setup' })).toBeNull();
-    expect(screen.getByText('Detailed setup')).toHaveClass(
-      'workflow-studio-shell__mode-indicator',
-    );
     expect(
-      screen.getByRole('button', { name: 'Back to workflows' }),
+      screen.getByRole('button', { name: 'Setup mode' }),
+    ).toHaveTextContent('Detailed setup');
+    expect(
+      screen.getByRole('button', { name: 'Switch workflow' }),
     ).toHaveTextContent('Chrome workflowSwitch workflow');
     expect(
       screen
-        .getByRole('button', { name: 'Back to workflows' })
-        .closest('.workflow-editor-navigation'),
-    ).toBeNull();
+        .getByRole('button', { name: 'Switch workflow' })
+        .closest('.workflow-switcher'),
+    ).not.toBeNull();
     expect(
       screen.getByRole('button', { name: 'Duplicate workflow' }),
     ).toBeVisible();
 
     await user.clear(screen.getByLabelText('Workflow name'));
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Preserved draft');
-    await user.click(screen.getByRole('button', { name: 'Back to workflows' }));
+    await user.click(screen.getByRole('tab', { name: 'Workflows' }));
+    await discardPendingNavigation(user);
     expect(screen.queryByRole('button', { name: 'Save workflow' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Duplicate workflow' }),
@@ -579,9 +748,7 @@ describe('WorkflowStudio', () => {
       />,
     );
 
-    const convert = await screen.findByRole('button', {
-      name: 'Convert to detailed',
-    });
+    const convert = await screen.findByRole('button', { name: 'Setup mode' });
     expect(convert).toBeVisible();
     expect(convert.querySelectorAll('svg')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
@@ -590,15 +757,11 @@ describe('WorkflowStudio', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
-    expect(
-      screen.queryByRole('button', { name: 'Convert to detailed' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Setup mode' })).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
 
     await user.click(screen.getByRole('tab', { name: 'Workflows' }));
-    expect(
-      screen.getByRole('button', { name: 'Convert to detailed' }),
-    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Setup mode' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Workflow saved');
   });
 
@@ -630,11 +793,13 @@ describe('WorkflowStudio', () => {
           .getByRole('button', { name: 'Save workflow' })
           .closest('.workflow-studio-shell__top-bar'),
       ).not.toBeNull();
+      await user.clear(screen.getByLabelText('Workflow name'));
       await user.type(screen.getByLabelText('Workflow name'), 'Draft ritual');
       await user.click(screen.getByRole('button', { name: 'Add phase' }));
       await user.click(screen.getByRole('button', { name: /Select Phase 2/ }));
 
       await user.click(screen.getByRole('tab', { name: destination }));
+      await discardPendingNavigation(user);
       expect(screen.getByLabelText('Workflow name')).not.toBeVisible();
       await user.click(screen.getByRole('tab', { name: 'Workflows' }));
 
@@ -691,11 +856,10 @@ describe('WorkflowStudio', () => {
         />,
       );
 
-      await user.click(
-        await screen.findByRole('button', { name: 'Back to workflows' }),
-      );
+      await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
       await user.click(screen.getByRole('button', { name: 'New workflow' }));
       await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
+      await user.clear(screen.getByLabelText('Workflow name'));
       await user.type(screen.getByLabelText('Workflow name'), 'Unsaved draft');
       await user.type(screen.getByLabelText('Phase 1 name'), 'First draft');
       await user.click(screen.getByRole('button', { name: 'Add phase' }));
@@ -704,12 +868,14 @@ describe('WorkflowStudio', () => {
 
       if (operation === 'asset import') {
         await user.click(screen.getByRole('tab', { name: 'Assets' }));
+        await discardPendingNavigation(user);
         await user.upload(
           screen.getByLabelText('Add local image or audio'),
           new File(['image'], 'background.png', { type: 'image/png' }),
         );
       } else {
         await user.click(screen.getByRole('tab', { name: 'Settings' }));
+        await discardPendingNavigation(user);
         if (operation === 'settings update') {
           await user.click(screen.getByRole('radio', { name: 'Dark' }));
         } else {
@@ -814,20 +980,16 @@ describe('WorkflowStudio', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
-    );
+    await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
     await user.click(screen.getByRole('button', { name: 'New workflow' }));
     await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
     const name = screen.getByLabelText('Workflow name');
     await user.clear(name);
     await user.type(name, 'Unsaved Workflow');
     await user.type(screen.getByLabelText('Phase 1 name'), 'Unsaved Phase');
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      'role:hero',
-    );
+    await chooseAsset('Background image', 'Hero — Hero image');
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
+    await discardPendingNavigation(user);
     await user.click(
       screen.getByRole('button', { name: 'Manage role for Hero image' }),
     );
@@ -925,26 +1087,19 @@ describe('WorkflowStudio', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
-    );
+    await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
     await user.click(screen.getByRole('button', { name: 'New workflow' }));
     await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
     const name = screen.getByLabelText('Workflow name');
     await user.clear(name);
     await user.type(name, 'Unsaved Workflow');
     await user.type(screen.getByLabelText('Phase 1 name'), 'Unsaved Phase');
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      `direct:${source.id}`,
-    );
+    await chooseAsset('Background image', 'Source image');
     await user.click(screen.getByRole('button', { name: 'Add phase' }));
     await user.click(screen.getByRole('button', { name: /Select Phase 2/ }));
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      'role:scene',
-    );
+    await chooseAsset('Background image', 'Scene — Source image');
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
+    await discardPendingNavigation(user);
     await user.click(
       screen.getByRole('button', { name: 'Retire Source image' }),
     );
@@ -1013,24 +1168,18 @@ describe('WorkflowStudio', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
-    );
+    await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
     await user.click(screen.getByRole('button', { name: 'New workflow' }));
     await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Unsaved removal');
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      `direct:${source.id}`,
-    );
+    await chooseAsset('Background image', 'Retired role owner');
     await user.click(screen.getByRole('button', { name: 'Add phase' }));
     await user.click(screen.getByRole('button', { name: /Select Phase 2/ }));
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      'role:scene',
-    );
+    await chooseAsset('Background image', 'Scene — Retired role owner');
 
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
+    await discardPendingNavigation(user);
     await user.click(
       screen.getByRole('button', { name: 'Retire Retired role owner' }),
     );
@@ -1054,7 +1203,7 @@ describe('WorkflowStudio', () => {
     );
   });
 
-  test('moves between the approved library and editor views without discarding a Detailed draft', async () => {
+  test('protects a dirty Detailed draft across navigation and keeps it on Stay', async () => {
     const user = userEvent.setup();
     const saved = createWorkflow({
       id: 'saved-workflow',
@@ -1080,16 +1229,20 @@ describe('WorkflowStudio', () => {
     const workflowName = await screen.findByLabelText('Workflow name');
     await user.clear(workflowName);
     await user.type(workflowName, 'Unsaved name');
-    await user.click(screen.getByRole('button', { name: 'Back to workflows' }));
+    await user.click(screen.getByRole('tab', { name: 'Workflows' }));
     expect(
-      screen.getByRole('heading', { name: 'Workflows', level: 1 }),
+      screen.getByRole('dialog', { name: 'Discard changes?' }),
     ).toBeVisible();
-    expect(screen.getByLabelText('Workflow name')).not.toBeVisible();
-
-    await user.click(
-      screen.getByRole('button', { name: 'Open Saved workflow' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Stay' }));
     expect(screen.getByLabelText('Workflow name')).toHaveValue('Unsaved name');
+    await user.click(screen.getByRole('tab', { name: 'Assets' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Discard changes?' }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(
+      screen.getByRole('heading', { name: 'Asset Library', level: 1 }),
+    ).toBeVisible();
   });
 
   test('keeps every live audio and appearance preference while theme and motion change', async () => {
@@ -1202,13 +1355,12 @@ describe('WorkflowStudio', () => {
       <WorkflowStudio dependencies={dependencies({ load, importAsset })} />,
     );
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
-    );
+    await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
     await user.click(
       await screen.findByRole('button', { name: 'New workflow' }),
     );
     await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'New draft');
     await user.type(screen.getByLabelText('Phase 1 name'), 'Writing');
     await user.type(screen.getByLabelText('Background color'), '#123456');
@@ -1245,16 +1397,92 @@ describe('WorkflowStudio', () => {
       await screen.findByRole('button', { name: 'Create workflow' }),
     );
     await user.click(screen.getByRole('button', { name: 'Quick setup' }));
-    expect(screen.queryByRole('button', { name: 'Quick setup' })).toBeNull();
-    expect(screen.getByText('Quick setup')).toHaveClass(
-      'workflow-studio-shell__mode-indicator',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Setup mode' }),
+    ).toHaveTextContent('Quick setup');
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Fast flow');
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
     await waitFor(() => {
       expect(saveWorkflow).toHaveBeenCalledOnce();
     });
     expect(saveWorkflow.mock.calls[0]?.[0]).toMatchObject({ mode: 'quick' });
+  });
+
+  test('switches to Quick and locally converts its current draft without discard or persistence', async () => {
+    const user = userEvent.setup();
+    const saveWorkflow = vi.fn(() => Promise.resolve());
+    const convertQuickWorkflow = vi.fn(() => Promise.resolve());
+    render(
+      <WorkflowStudio
+        dependencies={dependencies({ saveWorkflow, convertQuickWorkflow })}
+      />,
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Create workflow' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: /Quick setup/u }),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard changes?' }),
+    ).toBeNull();
+    expect(screen.getByLabelText('Workflow name')).toHaveValue(
+      'Untitled workflow',
+    );
+
+    await user.clear(screen.getByLabelText('Workflow name'));
+    await user.type(screen.getByLabelText('Workflow name'), 'Quick draft');
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard changes?' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('dialog', { name: 'Convert to Detailed setup?' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Keep a Quick copy' }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Workflow name')).toHaveValue('Quick draft');
+
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Convert' }));
+    expect(screen.getByLabelText('Workflow name')).toHaveValue('Quick draft');
+    expect(document.querySelectorAll('.phase-sequence__item')).toHaveLength(8);
+    expect(saveWorkflow).not.toHaveBeenCalled();
+    expect(convertQuickWorkflow).not.toHaveBeenCalled();
+
+    const convertedDirtyEvent = new Event('beforeunload', {
+      cancelable: true,
+    });
+    window.dispatchEvent(convertedDirtyEvent);
+    expect(convertedDirtyEvent.defaultPrevented).toBe(true);
+
+    await user.click(screen.getByRole('tab', { name: 'Assets' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Discard changes?' }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(screen.getByLabelText('Workflow name')).toHaveValue('Quick draft');
+
+    await user.click(screen.getByRole('button', { name: 'Save workflow' }));
+    await waitFor(() => {
+      expect(saveWorkflow).toHaveBeenCalledOnce();
+    });
+    await waitFor(() => {
+      const savedEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(savedEvent);
+      expect(savedEvent.defaultPrevented).toBe(false);
+    });
   });
 
   test('opens the converted Workflow in the Detailed editor after synchronization', async () => {
@@ -1298,8 +1526,9 @@ describe('WorkflowStudio', () => {
       />,
     );
 
+    await user.click(await screen.findByRole('button', { name: 'Setup mode' }));
     await user.click(
-      await screen.findByRole('button', { name: 'Convert to detailed' }),
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
     );
     await user.click(screen.getByRole('button', { name: 'Convert' }));
 
@@ -1318,16 +1547,16 @@ describe('WorkflowStudio', () => {
       await screen.findByRole('button', { name: 'Create workflow' }),
     );
     await user.click(screen.getByRole('button', { name: 'Quick setup' }));
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Unsaved');
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
     expect(
       screen.getByRole('dialog', { name: 'Discard changes?' }),
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Stay' }));
-    expect(screen.queryByRole('button', { name: 'Quick setup' })).toBeNull();
-    expect(screen.getByText('Quick setup')).toHaveClass(
-      'workflow-studio-shell__mode-indicator',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Setup mode' }),
+    ).toHaveTextContent('Quick setup');
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(screen.getByRole('heading', { name: 'Local Assets' })).toBeVisible();
@@ -1443,13 +1672,12 @@ describe('WorkflowStudio', () => {
         />,
       );
 
-      await user.click(
-        await screen.findByRole('button', { name: 'Back to workflows' }),
-      );
+      await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
       await user.click(
         await screen.findByRole('button', { name: 'New workflow' }),
       );
       await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
+      await user.clear(screen.getByLabelText('Workflow name'));
       await user.type(screen.getByLabelText('Workflow name'), 'Uncommitted');
       await user.type(screen.getByLabelText('Phase 1 name'), 'Writing');
       await user.upload(
@@ -1745,9 +1973,7 @@ describe('WorkflowStudio', () => {
     });
 
     render(<WorkflowStudio dependencies={deps} />);
-    await user.click(
-      await screen.findByRole('button', { name: 'Back to workflows' }),
-    );
+    await user.click(await screen.findByRole('tab', { name: 'Workflows' }));
     expect(
       await screen.findByRole('img', { name: 'Preview of Image' }),
     ).toHaveAttribute('src', 'blob:workflow-preview');
@@ -1878,7 +2104,7 @@ describe('WorkflowStudio', () => {
     render(<WorkflowStudio dependencies={deps} />);
 
     expect(await screen.findByLabelText('Workflow name')).toHaveValue('First');
-    await user.click(screen.getByRole('button', { name: 'Back to workflows' }));
+    await user.click(screen.getByRole('tab', { name: 'Workflows' }));
     expect(
       screen.getByRole('button', { name: 'Open First' }).closest('li'),
     ).toHaveAttribute('aria-current', 'true');
@@ -1916,6 +2142,7 @@ describe('WorkflowStudio', () => {
       await screen.findByRole('button', { name: 'Create workflow' }),
     );
     await user.click(screen.getByRole('button', { name: 'Detailed setup' }));
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Deep work');
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
     await waitFor(() => {

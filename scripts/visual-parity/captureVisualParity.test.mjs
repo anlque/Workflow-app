@@ -201,6 +201,14 @@ test('plans only prerequisites needed by the selected detailed captures', () => 
   assert.equal(detailedPair.stages.includes('color-session'), false);
 });
 
+test('plans visual assets for the Quick Setup composite fixture', () => {
+  assert.deepEqual(planCaptureRun(['quick-setup-composite']).stages, [
+    'options',
+    'visual-assets',
+    'quick-workflow',
+  ]);
+});
+
 test('plans Reward captures on the image-backed Focus fixture', () => {
   for (const id of ['focus-reward-unlocked', 'focus-reward-rolled']) {
     const plan = planCaptureRun([id]);

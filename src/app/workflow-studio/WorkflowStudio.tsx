@@ -5,6 +5,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   type Asset,
@@ -24,8 +25,10 @@ import type { DocumentPreferences } from '@/app/document-preferences/DocumentPre
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
 import {
   createWorkflowId,
+  materializeQuickWorkflowAsDetailed,
   type CreateWorkflowInput,
   type CreateQuickWorkflowInput,
+  type DetailedWorkflow,
   type Workflow,
   type WorkflowId,
 } from '@/features/workflow';
@@ -150,11 +153,14 @@ export function WorkflowStudio({
   const [newWorkflowId, setNewWorkflowId] = useState<string | null>(null);
   const [newWorkflowMode, setNewWorkflowMode] =
     useState<Workflow['mode']>('detailed');
+  const [newDetailedWorkflow, setNewDetailedWorkflow] =
+    useState<DetailedWorkflow | null>(null);
   const [workflowLibraryOpen, setWorkflowLibraryOpen] = useState(true);
   const [assetReferenceTransform, setAssetReferenceTransform] = useState<
     AssetReferenceTransform | undefined
   >(undefined);
   const [quickDirty, setQuickDirty] = useState(false);
+  const [detailedDirty, setDetailedDirty] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<
     (() => void) | null
   >(null);
@@ -163,8 +169,13 @@ export function WorkflowStudio({
   const [operationError, setOperationError] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState(false);
   const [navigatingToFocus, setNavigatingToFocus] = useState(false);
+  const [workflowSwitcherOpen, setWorkflowSwitcherOpen] = useState(false);
+  const [workflowSearch, setWorkflowSearch] = useState('');
   const duplicatePending = useRef(false);
   const focusNavigationPending = useRef(false);
+  const workflowSwitcherRef = useRef<HTMLDivElement>(null);
+  const workflowSwitcherMenuRef = useRef<HTMLDivElement>(null);
+  const pendingNavigationFocus = useRef<(() => void) | null>(null);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const pendingRoleTransform = useRef<AssetReferenceTransform | undefined>(
     undefined,
@@ -260,7 +271,7 @@ export function WorkflowStudio({
   }, [dependencies]);
 
   useEffect(() => {
-    if (!quickDirty) return undefined;
+    if (!quickDirty && !detailedDirty) return undefined;
     const preventExit = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -268,20 +279,58 @@ export function WorkflowStudio({
     return () => {
       window.removeEventListener('beforeunload', preventExit);
     };
-  }, [quickDirty]);
+  }, [detailedDirty, quickDirty]);
 
-  function navigate(action: () => void): void {
-    if (quickDirty) {
+  useEffect(() => {
+    if (!workflowSwitcherOpen) return undefined;
+    const pointer = (event: PointerEvent) => {
+      if (
+        !workflowSwitcherRef.current?.contains(event.target as Node) &&
+        !workflowSwitcherMenuRef.current?.contains(event.target as Node)
+      ) {
+        setWorkflowSwitcherOpen(false);
+      }
+    };
+    const key = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setWorkflowSwitcherOpen(false);
+      workflowSwitcherRef.current
+        ?.querySelector<HTMLButtonElement>('[aria-label="Switch workflow"]')
+        ?.focus();
+    };
+    document.addEventListener('pointerdown', pointer);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', pointer);
+      document.removeEventListener('keydown', key);
+    };
+  }, [workflowSwitcherOpen]);
+
+  function navigate(action: () => void, restoreFocus?: () => void): void {
+    if (quickDirty || detailedDirty) {
+      pendingNavigationFocus.current = restoreFocus ?? null;
       setPendingNavigation(() => action);
       return;
     }
     action();
   }
 
+  function focusWorkflowSwitcher(): void {
+    queueMicrotask(() => {
+      workflowSwitcherRef.current
+        ?.querySelector<HTMLButtonElement>('[aria-label="Switch workflow"]')
+        ?.focus();
+    });
+  }
+
   function selectTab(tab: Tab): void {
     navigate(() => {
       setQuickDirty(false);
+      setDetailedDirty(false);
       setActiveTab(tab);
+      if (tab === 'workflows' && activeTab === 'workflows') {
+        setWorkflowLibraryOpen(true);
+      }
       queueMicrotask(() => tabRefs.current.get(tab)?.focus());
     });
   }
@@ -303,6 +352,27 @@ export function WorkflowStudio({
     event.preventDefault();
     const tab = tabs[next];
     if (tab !== undefined) selectTab(tab);
+  }
+
+  function handleWorkflowMenuKey(event: KeyboardEvent<HTMLDivElement>): void {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]:not(:disabled)',
+      ),
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? items.length - 1
+          : event.key === 'ArrowDown'
+            ? (current + 1 + items.length) % items.length
+            : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
   }
 
   const assetUsageSummaries = useMemo(
@@ -377,22 +447,104 @@ export function WorkflowStudio({
         assetCount={snapshot.assets.length}
         railContext={
           editorContext ? (
-            <Button
-              className="workflow-studio-shell__workflow-switcher"
-              variant="secondary"
-              aria-label="Back to workflows"
-              onClick={() => {
-                navigate(() => {
-                  setWorkflowLibraryOpen(true);
-                });
-              }}
-            >
-              <span>
-                <strong>{studioContext.title}</strong>
-                <small>Switch workflow</small>
-              </span>
-              <Icon name="arrowDown" size={16} />
-            </Button>
+            <div className="workflow-switcher" ref={workflowSwitcherRef}>
+              <Button
+                className="workflow-studio-shell__workflow-switcher"
+                variant="secondary"
+                aria-label="Switch workflow"
+                aria-haspopup="menu"
+                aria-expanded={workflowSwitcherOpen}
+                onClick={() => {
+                  setWorkflowSwitcherOpen((value) => !value);
+                }}
+              >
+                <span>
+                  <strong>{studioContext.title}</strong>
+                  <small>Switch workflow</small>
+                </span>
+                <Icon name="arrowDown" size={16} />
+              </Button>
+              {workflowSwitcherOpen
+                ? createPortal(
+                    <div
+                      aria-label="Choose workflow"
+                      className="workflow-switcher__menu workflow-switcher__menu--portal"
+                      ref={workflowSwitcherMenuRef}
+                      role="menu"
+                      style={{
+                        left:
+                          workflowSwitcherRef.current?.getBoundingClientRect()
+                            .left ?? 0,
+                        top:
+                          workflowSwitcherRef.current?.getBoundingClientRect()
+                            .bottom ?? 0,
+                      }}
+                      onKeyDown={handleWorkflowMenuKey}
+                    >
+                      <label className="workflow-switcher__search">
+                        <span className="visually-hidden">
+                          Search workflows
+                        </span>
+                        <Icon name="search" size={16} />
+                        <input
+                          autoFocus
+                          placeholder="Search workflows"
+                          value={workflowSearch}
+                          onChange={(event) => {
+                            setWorkflowSearch(event.target.value);
+                          }}
+                        />
+                      </label>
+                      {(['quick', 'detailed'] as const).map((mode) => {
+                        const values = snapshot.workflows.filter(
+                          (workflow) =>
+                            workflow.mode === mode &&
+                            workflow.name
+                              .toLocaleLowerCase()
+                              .includes(
+                                workflowSearch.trim().toLocaleLowerCase(),
+                              ),
+                        );
+                        return values.length === 0 ? null : (
+                          <div className="workflow-switcher__group" key={mode}>
+                            <p>
+                              {mode === 'quick'
+                                ? 'Quick setup'
+                                : 'Detailed setup'}
+                            </p>
+                            {values.map((workflow) => (
+                              <button
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={
+                                  workflow.id === selectedWorkflowId
+                                }
+                                key={workflow.id}
+                                onClick={() => {
+                                  setWorkflowSwitcherOpen(false);
+                                  navigate(() => {
+                                    setQuickDirty(false);
+                                    setDetailedDirty(false);
+                                    setNewWorkflowId(null);
+                                    setSelectedWorkflowId(workflow.id);
+                                    focusWorkflowSwitcher();
+                                  }, focusWorkflowSwitcher);
+                                }}
+                              >
+                                <span>{workflow.name}</span>
+                                {workflow.id === selectedWorkflowId ? (
+                                  <Icon name="check" size={15} />
+                                ) : null}
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>,
+                    document.body,
+                  )
+                : null}
+            </div>
           ) : null
         }
         topBar={
@@ -406,14 +558,7 @@ export function WorkflowStudio({
                   <h1>{studioContext.title}</h1>
                   <WorkflowEditorChromeIdentityTarget />
                 </div>
-                {studioContext.detail === 'Detailed setup' ? (
-                  <span className="workflow-studio-shell__mode-indicator">
-                    <Icon name="detailed" size={18} />
-                    Detailed setup
-                  </span>
-                ) : (
-                  <WorkflowEditorChromeModeTarget />
-                )}
+                <WorkflowEditorChromeModeTarget />
               </div>
             ) : null}
             <div className="workflow-studio-shell__top-bar-controls">
@@ -540,6 +685,7 @@ export function WorkflowStudio({
                     setQuickDirty(false);
                     setNewWorkflowId(dependencies.createId());
                     setNewWorkflowMode(mode);
+                    setNewDetailedWorkflow(null);
                     setSelectedWorkflowId(undefined);
                     setWorkflowLibraryOpen(false);
                   });
@@ -607,10 +753,24 @@ export function WorkflowStudio({
                     dependencies.createId()
                   }
                   assets={snapshot.assets}
+                  loadAssetBlob={dependencies.loadAssetBlob}
+                  createObjectUrl={dependencies.createObjectUrl}
+                  revokeObjectUrl={dependencies.revokeObjectUrl}
+                  onDirtyChange={setQuickDirty}
                   {...(selectedWorkflow?.mode === 'quick'
                     ? { workflow: selectedWorkflow }
                     : {})}
-                  onDirtyChange={setQuickDirty}
+                  {...(selectedWorkflow === undefined
+                    ? {
+                        onConvertNew: (input: CreateQuickWorkflowInput) => {
+                          setNewDetailedWorkflow(
+                            materializeQuickWorkflowAsDetailed(input),
+                          );
+                          setQuickDirty(false);
+                          setNewWorkflowMode('detailed');
+                        },
+                      }
+                    : {})}
                   {...(selectedWorkflow?.mode !== 'quick'
                     ? {}
                     : {
@@ -682,9 +842,30 @@ export function WorkflowStudio({
                     dependencies.createId()
                   }
                   assets={snapshot.assets}
+                  initiallyDirty={
+                    selectedWorkflow === undefined &&
+                    newDetailedWorkflow !== null
+                  }
                   loadAssetBlob={dependencies.loadAssetBlob}
                   createObjectUrl={dependencies.createObjectUrl}
                   revokeObjectUrl={dependencies.revokeObjectUrl}
+                  onDirtyChange={setDetailedDirty}
+                  {...(selectedWorkflow === undefined
+                    ? {
+                        onSwitchNewMode: () => {
+                          const switchMode = () => {
+                            setDetailedDirty(false);
+                            setNewDetailedWorkflow(null);
+                            setNewWorkflowMode('quick');
+                          };
+                          if (detailedDirty) {
+                            setPendingNavigation(() => switchMode);
+                          } else {
+                            switchMode();
+                          }
+                        },
+                      }
+                    : {})}
                   onUploadAsset={async (file, kind) => {
                     const asset = await dependencies.importAsset(file, kind);
                     setSnapshot((current) =>
@@ -707,7 +888,9 @@ export function WorkflowStudio({
                     await reloadSnapshot();
                   }}
                   {...(selectedWorkflow === undefined
-                    ? {}
+                    ? newDetailedWorkflow === null
+                      ? {}
+                      : { workflow: newDetailedWorkflow }
                     : { workflow: selectedWorkflow })}
                   {...(assetReferenceTransform === undefined
                     ? {}
@@ -737,6 +920,8 @@ export function WorkflowStudio({
                     }
                     await load(id);
                     setNewWorkflowId(null);
+                    setNewDetailedWorkflow(null);
+                    setDetailedDirty(false);
                   }}
                 />
               )}
@@ -841,14 +1026,18 @@ export function WorkflowStudio({
           title="Discard changes?"
           onCancel={() => {
             setPendingNavigation(null);
+            pendingNavigationFocus.current?.();
+            pendingNavigationFocus.current = null;
           }}
         >
-          <p>Your unsaved Quick Workflow changes will be lost.</p>
+          <p>Your unsaved Workflow changes will be lost.</p>
           <div className="dialog__actions">
             <Button
               variant="secondary"
               onClick={() => {
                 setPendingNavigation(null);
+                pendingNavigationFocus.current?.();
+                pendingNavigationFocus.current = null;
               }}
             >
               Stay
@@ -859,6 +1048,8 @@ export function WorkflowStudio({
                 const action = pendingNavigation;
                 setPendingNavigation(null);
                 setQuickDirty(false);
+                setDetailedDirty(false);
+                pendingNavigationFocus.current = null;
                 action?.();
               }}
             >

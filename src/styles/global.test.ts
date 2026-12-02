@@ -692,12 +692,36 @@ describe('visual foundation', () => {
     );
     expect(
       declarationsFor('.quick-reward-side').replace(/\s+/gu, ' '),
-    ).toContain(
-      'grid-template-columns: minmax(3.5rem, 0.45fr) minmax(0, 1.5fr) minmax(5.5rem, 0.65fr) auto;',
+    ).toContain('grid-template-columns: 2.75rem minmax(0, 1fr) 5.5rem 2.5rem;');
+    expect(declarationsFor('.quick-reward-side > .button')).toContain(
+      'grid-column: 4;',
+    );
+    expect(stylesheet).not.toContain('--motion-duration-medium');
+    expect(stylesheet).not.toContain('--color-border-control');
+    expect(declarationsFor('.quick-phase-asset-row')).toContain(
+      'grid-template-columns: 2.75rem minmax(0, 1fr);',
+    );
+    expect(declarationsFor('.quick-phase-asset-row__preview')).toContain(
+      'width: 2.75rem;',
     );
     expect(declarationsFor('.quick-reward-drawer')).toContain('display: flex;');
     expect(declarationsFor('.quick-reward-drawer')).toContain(
       'flex-direction: column;',
+    );
+    expect(
+      declarationsFor(".quick-reward-drawer[data-modal='false']"),
+    ).toContain('height: 100dvh;');
+    expect(stylesheet).not.toContain(
+      ".quick-setup[data-reward-drawer-open='true']",
+    );
+    expect(declarationsFor('.quick-reward-drawer')).toContain(
+      'border-radius: 0;',
+    );
+    expect(declarationsFor('.quick-reward-drawer')).toContain(
+      '--quick-reward-drawer-duration: 280ms;',
+    );
+    expect(declarationsFor('.quick-reward-drawer')).toContain(
+      'transition: transform var(--quick-reward-drawer-duration)',
     );
     expect(declarationsFor('.quick-reward-drawer__sides')).toContain(
       'flex: 1 1 auto;',

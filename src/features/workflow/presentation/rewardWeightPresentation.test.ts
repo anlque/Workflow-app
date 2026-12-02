@@ -1,8 +1,19 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatRewardWeightPresentation } from './rewardWeightPresentation';
+import {
+  formatRewardWeightPresentation,
+  normalizeRewardWeights,
+} from './rewardWeightPresentation';
 
 describe('formatRewardWeightPresentation', () => {
+  test('exposes deterministic numeric percentages for editing', () => {
+    expect(normalizeRewardWeights(['', '', ''])).toEqual([
+      '33.4',
+      '33.3',
+      '33.3',
+    ]);
+    expect(normalizeRewardWeights(['1', '3'])).toEqual(['25', '75']);
+  });
   test('normalizes valid relative weights into chances totaling 100%', () => {
     expect(formatRewardWeightPresentation(['0.1', '0.2', '0.3'])).toEqual({
       summary: 'Total chance 100%',

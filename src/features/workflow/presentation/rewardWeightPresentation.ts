@@ -35,6 +35,24 @@ function normalizedChanceLabels(weights: readonly number[]): readonly string[] {
   return roundedUnits.map((units) => `${formatChance(units / 10)}% chance`);
 }
 
+export function normalizeRewardWeights(
+  weights: readonly string[],
+): readonly string[] {
+  if (weights.length === 0) return [];
+  const normalized = weights.map((weight) => weight.trim());
+  const values = normalized.map(Number);
+  const total = values.reduce((sum, weight) => sum + weight, 0);
+  const valid =
+    normalized.every((weight) => weight.length > 0) &&
+    values.every((weight) => Number.isFinite(weight) && weight > 0) &&
+    Number.isFinite(total) &&
+    total > 0;
+  const source = valid ? values : values.map(() => 1);
+  return normalizedChanceLabels(source).map((label) =>
+    label.replace('% chance', ''),
+  );
+}
+
 export function formatRewardWeightPresentation(
   weights: readonly string[],
 ): RewardWeightPresentation {

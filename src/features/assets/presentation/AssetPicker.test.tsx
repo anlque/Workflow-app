@@ -28,7 +28,58 @@ const roleImage = createAsset({
   role: 'Hero scene',
 });
 
+async function choose(label: string, option: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(screen.getByRole('menuitemradio', { name: option }));
+}
+
 describe('AssetPicker', () => {
+  test('uses an app popup instead of a native select and embeds upload', async () => {
+    const user = userEvent.setup();
+    render(
+      <AssetPicker
+        label="Background image"
+        kind="image"
+        assets={[]}
+        onChange={vi.fn()}
+        onUpload={vi.fn()}
+        onSynchronizeUpload={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Background image' }));
+    expect(screen.getByRole('menu')).toBeVisible();
+    expect(screen.getByText('Upload new image…')).toBeVisible();
+    expect(screen.getByLabelText('Upload image')).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
+  test('supports Arrow, Home and End navigation across picker actions', async () => {
+    const user = userEvent.setup();
+    render(
+      <AssetPicker
+        label="Background"
+        kind="image"
+        assets={[image, roleImage]}
+        onChange={() => undefined}
+        onUpload={() => Promise.resolve(image)}
+        onSynchronizeUpload={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Background' }));
+    await user.keyboard('{End}');
+    expect(
+      screen.getByRole('menuitem', { name: 'Upload new image…' }),
+    ).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('menuitemradio', { name: 'None' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: 'Forest' })).toHaveFocus();
+  });
   test('shows only Assets matching the requested semantic kind', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -41,12 +92,10 @@ describe('AssetPicker', () => {
       />,
     );
 
-    expect(screen.getByRole('option', { name: 'Forest' })).toBeVisible();
-    expect(screen.queryByRole('option', { name: 'Rain' })).toBeNull();
-    await user.selectOptions(
-      screen.getByLabelText('Background image'),
-      `direct:${image.id}`,
-    );
+    await user.click(screen.getByRole('button', { name: 'Background image' }));
+    expect(screen.getByRole('menuitemradio', { name: 'Forest' })).toBeVisible();
+    expect(screen.queryByRole('menuitemradio', { name: 'Rain' })).toBeNull();
+    await user.click(screen.getByRole('menuitemradio', { name: 'Forest' }));
 
     expect(onChange).toHaveBeenCalledWith({
       type: 'direct',
@@ -55,7 +104,6 @@ describe('AssetPicker', () => {
   });
 
   test('maps the empty option to no Asset', async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <AssetPicker
@@ -67,7 +115,7 @@ describe('AssetPicker', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Ambient audio'), '');
+    await choose('Ambient audio', 'None');
     expect(onChange).toHaveBeenCalledWith(undefined);
   });
 
@@ -83,19 +131,16 @@ describe('AssetPicker', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('group', { name: 'Choose Asset directly' }),
-    ).toBeVisible();
-    expect(screen.getByRole('group', { name: 'Follow Role' })).toBeVisible();
-    await user.selectOptions(
-      screen.getByLabelText('Background'),
-      'role:hero scene',
+    await user.click(screen.getByRole('button', { name: 'Background' }));
+    expect(screen.getByText('Choose Asset directly')).toBeVisible();
+    expect(screen.getByText('Follow Role')).toBeVisible();
+    await user.click(
+      screen.getByRole('menuitemradio', { name: 'Hero scene — Meadow' }),
     );
     expect(onChange).toHaveBeenCalledWith({ type: 'role', role: 'Hero scene' });
   });
 
   test('emits explicit direct, Role and None transitions', async () => {
-    const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <AssetPicker
@@ -105,10 +150,9 @@ describe('AssetPicker', () => {
         onChange={onChange}
       />,
     );
-    const picker = screen.getByLabelText('Background');
-    await user.selectOptions(picker, `direct:${image.id}`);
-    await user.selectOptions(picker, 'role:hero scene');
-    await user.selectOptions(picker, '');
+    await choose('Background', 'Forest');
+    await choose('Background', 'Hero scene — Meadow');
+    await choose('Background', 'None');
     expect(onChange).toHaveBeenNthCalledWith(1, {
       type: 'direct',
       assetId: image.id,
@@ -134,7 +178,9 @@ describe('AssetPicker', () => {
         onChange={() => undefined}
       />,
     );
-    expect(screen.getByLabelText('Background')).toHaveValue('role:hero scene');
+    expect(
+      screen.getByRole('button', { name: 'Background' }),
+    ).toHaveTextContent('Hero scene');
     view.rerender(
       <AssetPicker
         label="Background"
@@ -144,10 +190,13 @@ describe('AssetPicker', () => {
         onChange={() => undefined}
       />,
     );
-    expect(screen.getByLabelText('Background')).toHaveValue('role:hero scene');
+    expect(
+      screen.getByRole('button', { name: 'Background' }),
+    ).toHaveTextContent('Hero scene');
   });
 
-  test('keeps an unavailable selected Role visible', () => {
+  test('keeps an unavailable selected Role visible', async () => {
+    const user = userEvent.setup();
     render(
       <AssetPicker
         label="Background"
@@ -157,8 +206,9 @@ describe('AssetPicker', () => {
         onChange={() => undefined}
       />,
     );
+    await user.click(screen.getByRole('button', { name: 'Background' }));
     expect(
-      screen.getByRole('option', { name: 'Hero scene — unavailable' }),
+      screen.getByRole('menuitemradio', { name: 'Hero scene — unavailable' }),
     ).toBeVisible();
   });
 

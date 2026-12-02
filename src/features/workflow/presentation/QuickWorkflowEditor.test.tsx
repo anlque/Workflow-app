@@ -15,7 +15,26 @@ import { createWorkflow } from '../domain/createWorkflow';
 import type { CreateWorkflowInput } from '../domain/Workflow';
 import { QuickWorkflowEditor } from './QuickWorkflowEditor';
 
+async function chooseAsset(label: string, option: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(screen.getByRole('menuitemradio', { name: option }));
+}
+
 describe('QuickWorkflowEditor', () => {
+  test('shows the Workflow name placeholder', () => {
+    render(
+      <QuickWorkflowEditor
+        workflowId="new-quick"
+        assets={[]}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('Workflow name')).toHaveAttribute(
+      'placeholder',
+      'Enter workflow name',
+    );
+  });
   test('uses native-validation bypass and clears duration invalid state after normalization', async () => {
     const user = userEvent.setup();
     const { container } = render(
@@ -116,6 +135,7 @@ describe('QuickWorkflowEditor', () => {
       screen.getByRole('checkbox', { name: 'Use Reward Dice' }),
     ).not.toBeChecked();
 
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Quick rhythm');
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
     await waitFor(() => {
@@ -151,18 +171,15 @@ describe('QuickWorkflowEditor', () => {
     await user.type(rewardFrequency, '2');
 
     const rhythm = screen.getByRole('list', { name: 'Generated rhythm' });
-    expect(within(rhythm).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(rhythm).getAllByRole('listitem')).toHaveLength(3);
     expect(within(rhythm).getAllByRole('listitem')[0]).toHaveAccessibleName(
-      'Cycle 1: Focus, 25 minutes; Short break, 5 minutes',
+      '2 cycles: Focus, 25 minutes; Short break, 5 minutes',
     );
     expect(within(rhythm).getAllByRole('listitem')[1]).toHaveAccessibleName(
-      'Cycle 2: Focus, 25 minutes; Long break, 15 minutes; Reward after cycle 2',
+      '2 cycles: Focus, 25 minutes; Long break, 15 minutes',
     );
-    expect(within(rhythm).getAllByRole('listitem')[2]).toHaveAccessibleName(
-      'Cycle 3: Focus, 25 minutes; Short break, 5 minutes',
-    );
-    expect(within(rhythm).getAllByRole('listitem')[3]).toHaveAccessibleName(
-      'Cycle 4: Focus, 25 minutes; Long break, 15 minutes; Reward after cycle 4',
+    expect(within(rhythm).getAllByRole('listitem')[2]).toHaveTextContent(
+      'Reward after cycles 2, 4',
     );
   });
 
@@ -203,6 +220,75 @@ describe('QuickWorkflowEditor', () => {
     );
   });
 
+  test('presents selected Focus assets as compact semantic image and audio rows', async () => {
+    const image = createAsset({
+      id: 'quick-image',
+      name: 'Forest light',
+      kind: 'image',
+      mimeType: 'image/webp',
+      byteSize: 10,
+      createdAt: 1,
+    });
+    const audio = createAsset({
+      id: 'quick-audio',
+      name: 'Forest rain',
+      kind: 'audio',
+      mimeType: 'audio/ogg',
+      byteSize: 10,
+      createdAt: 2,
+    });
+    const createObjectUrl = vi
+      .fn()
+      .mockReturnValueOnce('blob:quick-image')
+      .mockReturnValueOnce('blob:quick-audio');
+    render(
+      <QuickWorkflowEditor
+        workflowId="quick-asset-cards"
+        assets={[image, audio]}
+        loadAssetBlob={(id) =>
+          Promise.resolve(
+            new Blob([id], {
+              type: id === image.id ? image.mimeType : audio.mimeType,
+            }),
+          )
+        }
+        createObjectUrl={createObjectUrl}
+        revokeObjectUrl={() => undefined}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+
+    await chooseAsset('Focus background image', 'Forest light');
+    await chooseAsset('Focus ambient audio', 'Forest rain');
+
+    const focusAssets = screen.getByRole('region', { name: 'Focus assets' });
+    const imageRow = focusAssets.querySelector('.quick-phase-asset-row--image');
+    const audioRow = focusAssets.querySelector('.quick-phase-asset-row--audio');
+    expect(imageRow).not.toBeNull();
+    expect(audioRow).not.toBeNull();
+    expect(within(imageRow as HTMLElement).getByText('Image')).toBeVisible();
+    expect(
+      imageRow?.querySelector('.quick-phase-asset-row__heading span'),
+    ).toHaveTextContent('Forest light');
+    expect(
+      await within(imageRow as HTMLElement).findByAltText(
+        'Preview of Forest light',
+      ),
+    ).toBeVisible();
+    expect(within(audioRow as HTMLElement).getByText('Audio')).toBeVisible();
+    expect(
+      audioRow?.querySelector('.quick-phase-asset-row__heading span'),
+    ).toHaveTextContent('Forest rain');
+    expect(
+      await within(audioRow as HTMLElement).findByRole('button', {
+        name: 'Play Forest rain',
+      }),
+    ).toBeVisible();
+    expect(audioRow?.querySelector('audio[controls]')).toBeNull();
+    expect(imageRow?.querySelector('svg')).not.toBeNull();
+    expect(audioRow?.querySelector('svg')).not.toBeNull();
+  });
+
   test('withholds the generated rhythm for cadence outside the cycle count', async () => {
     const user = userEvent.setup();
     render(
@@ -225,7 +311,6 @@ describe('QuickWorkflowEditor', () => {
   });
 
   test('reuses direct and Role Asset selection in every source Environment', async () => {
-    const user = userEvent.setup();
     const image = createAsset({
       id: 'image',
       name: 'Forest',
@@ -242,13 +327,10 @@ describe('QuickWorkflowEditor', () => {
         onSave={() => Promise.resolve()}
       />,
     );
-    await user.selectOptions(
-      screen.getByLabelText('Focus background image'),
-      'role:backdrop',
-    );
-    expect(screen.getByLabelText('Focus background image')).toHaveValue(
-      'role:backdrop',
-    );
+    await chooseAsset('Focus background image', 'Backdrop — Forest');
+    expect(
+      screen.getByRole('button', { name: 'Focus background image' }),
+    ).toHaveTextContent('Backdrop');
   });
 
   test('opens an accessible Reward sides drawer and enforces two sides', async () => {
@@ -266,10 +348,9 @@ describe('QuickWorkflowEditor', () => {
     expect(drawer).toHaveClass('quick-reward-drawer');
     expect(drawer).toHaveAttribute('data-presentation', 'side-sheet');
     expect(drawer).toHaveAttribute('data-modal', 'false');
-    expect(drawer.closest('form')).toHaveAttribute(
-      'data-reward-drawer-open',
-      'true',
-    );
+    await waitFor(() => {
+      expect(drawer).toHaveAttribute('data-state', 'open');
+    });
     expect(within(drawer).getByText('2 sides')).toBeVisible();
     expect(within(drawer).getByText('Total chance 100%')).toBeVisible();
     expect(drawer.querySelector('.quick-reward-drawer__footer')).not.toBeNull();
@@ -283,10 +364,124 @@ describe('QuickWorkflowEditor', () => {
       within(drawer).getByRole('button', { name: 'Apply changes' }),
     ).toBeVisible();
     expect(screen.getAllByLabelText(/Reward side \d icon/u)).toHaveLength(2);
-    await user.click(
-      screen.getByRole('button', { name: 'Remove Reward side 1' }),
-    );
+    const remove = screen.getByRole('button', {
+      name: 'Remove Reward side 1',
+    });
+    expect(remove).toHaveClass('button--icon');
+    expect(remove.querySelector('svg')).not.toBeNull();
+    expect(remove).not.toHaveTextContent('Remove');
+    expect(screen.getByLabelText('Reward side 1 probability')).toHaveValue(50);
+    expect(screen.getAllByText('%')).toHaveLength(2);
+    await user.click(remove);
     expect(screen.getAllByLabelText(/Reward side \d icon/u)).toHaveLength(2);
+  });
+
+  test('keeps the closing side sheet mounted until its transform transition ends', async () => {
+    const user = userEvent.setup();
+    render(
+      <QuickWorkflowEditor
+        workflowId="quick-transition"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
+    await user.click(screen.getByRole('button', { name: 'Configure sides' }));
+    const drawer = screen.getByRole('dialog', { name: 'Reward sides drawer' });
+
+    await user.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+    expect(drawer).toHaveAttribute('data-state', 'closing');
+    fireEvent.transitionEnd(drawer, { propertyName: 'transform' });
+    expect(
+      screen.queryByRole('dialog', { name: 'Reward sides drawer' }),
+    ).toBeNull();
+  });
+
+  test('renormalizes Reward probabilities after adding and removing a side', async () => {
+    const user = userEvent.setup();
+    render(
+      <QuickWorkflowEditor
+        workflowId="quick-probabilities"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
+    await user.click(screen.getByRole('button', { name: 'Configure sides' }));
+    await user.click(screen.getByRole('button', { name: 'Add side' }));
+
+    expect(
+      screen
+        .getAllByLabelText(/Reward side \d probability/u)
+        .map((input) => (input as HTMLInputElement).value),
+    ).toEqual(['49.5', '49.5', '1']);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove Reward side 3' }),
+    );
+    expect(
+      screen
+        .getAllByLabelText(/Reward side \d probability/u)
+        .map((input) => (input as HTMLInputElement).value),
+    ).toEqual(['50', '50']);
+  });
+
+  test('locally converts a new valid Quick draft without persistence', async () => {
+    const user = userEvent.setup();
+    const onConvertNew = vi.fn();
+    const onSave = vi.fn(() => Promise.resolve());
+    render(
+      <QuickWorkflowEditor
+        workflowId="new-quick"
+        assets={[]}
+        onSave={onSave}
+        onConvertNew={onConvertNew}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    );
+    expect(
+      screen.queryByRole('checkbox', { name: 'Keep a Quick copy' }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Convert' }));
+
+    expect(onConvertNew).toHaveBeenCalledOnce();
+    expect(onConvertNew.mock.calls[0]?.[0]).toMatchObject({
+      mode: 'quick',
+      configuration: { cycleCount: 4 },
+    });
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  test('keeps an invalid new Quick draft in place and exposes validation', async () => {
+    const user = userEvent.setup();
+    const onConvertNew = vi.fn();
+    render(
+      <QuickWorkflowEditor
+        workflowId="invalid-new-quick"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+        onConvertNew={onConvertNew}
+      />,
+    );
+    await user.clear(screen.getByLabelText('Focus duration in minutes'));
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
+    await user.click(
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
+    );
+
+    expect(onConvertNew).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'Duration must be at least 0.5 minutes in 0.5-minute increments.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('dialog', { name: 'Convert to Detailed setup?' }),
+    ).toBeNull();
   });
 
   test('preserves Reward side draft after closing and reopening the drawer', async () => {
@@ -302,6 +497,10 @@ describe('QuickWorkflowEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Configure sides' }));
     await user.type(screen.getByLabelText('Reward side 1 title'), 'Tea break');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.transitionEnd(
+      screen.getByRole('dialog', { name: 'Reward sides drawer' }),
+      { propertyName: 'transform' },
+    );
     expect(
       screen.getByRole('button', { name: 'Configure sides' }),
     ).toHaveFocus();
@@ -311,7 +510,7 @@ describe('QuickWorkflowEditor', () => {
     );
   });
 
-  test('does not show a probability summary for an incomplete Reward weight draft', async () => {
+  test('does not show a probability summary for an invalid Reward probability draft', async () => {
     const user = userEvent.setup();
     render(
       <QuickWorkflowEditor
@@ -322,14 +521,67 @@ describe('QuickWorkflowEditor', () => {
     );
     await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
     await user.click(screen.getByRole('button', { name: 'Configure sides' }));
-    await user.type(screen.getByLabelText('Reward side 1 weight'), '2');
+    await user.clear(screen.getByLabelText('Reward side 1 probability'));
+    await user.type(screen.getByLabelText('Reward side 1 probability'), '2');
 
     const drawer = screen.getByRole('dialog', { name: 'Reward sides drawer' });
     expect(
       within(drawer).queryByText(/Total (probability|chance)/u),
     ).toBeNull();
-    expect(within(drawer).getByText('Weight 2')).toBeVisible();
-    expect(within(drawer).getByText('Weight not set')).toBeVisible();
+    expect(screen.getByLabelText('Reward side 1 probability')).toHaveValue(2);
+  });
+
+  test('keeps the drawer open and exposes a reachable total probability error for Apply and Save', async () => {
+    const user = userEvent.setup();
+    render(
+      <QuickWorkflowEditor
+        workflowId="quick-total-error"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
+    await user.click(screen.getByRole('button', { name: 'Configure sides' }));
+    for (const [index, value] of ['60', '30'].entries()) {
+      await user.type(
+        screen.getByLabelText(`Reward side ${String(index + 1)} icon`),
+        String(index + 1),
+      );
+      await user.type(
+        screen.getByLabelText(`Reward side ${String(index + 1)} title`),
+        `Side ${String(index + 1)}`,
+      );
+      const probability = screen.getByLabelText(
+        `Reward side ${String(index + 1)} probability`,
+      );
+      await user.clear(probability);
+      await user.type(probability, value);
+      expect(probability).toHaveAttribute('type', 'number');
+      expect(probability).toHaveAttribute('min', '0.1');
+      expect(probability).toHaveAttribute('max', '100');
+      expect(probability).toHaveAttribute('step', '0.1');
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    const drawer = screen.getByRole('dialog', { name: 'Reward sides drawer' });
+    expect(drawer).toBeVisible();
+    expect(within(drawer).getByRole('alert')).toHaveTextContent(
+      'Reward side probabilities must total 100%.',
+    );
+
+    fireEvent.transitionEnd(drawer, { propertyName: 'transform' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.transitionEnd(drawer, { propertyName: 'transform' });
+    await user.click(screen.getByRole('button', { name: 'Save workflow' }));
+    const reopened = screen.getByRole('dialog', {
+      name: 'Reward sides drawer',
+    });
+    expect(within(reopened).getByRole('alert')).toHaveTextContent(
+      'Reward side probabilities must total 100%.',
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('Reward side 1 probability')).toHaveFocus();
+    });
   });
 
   test('keeps a recoverable draft after save failure and exposes validation errors', async () => {
@@ -338,6 +590,7 @@ describe('QuickWorkflowEditor', () => {
     render(
       <QuickWorkflowEditor workflowId="quick-1" assets={[]} onSave={onSave} />,
     );
+    await user.clear(screen.getByLabelText('Workflow name'));
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
     expect(await screen.findByText('Name is required.')).toBeVisible();
     await user.type(screen.getByLabelText('Workflow name'), 'Recoverable');
@@ -412,8 +665,9 @@ describe('QuickWorkflowEditor', () => {
       />,
     );
 
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
     await user.click(
-      screen.getByRole('button', { name: 'Convert to detailed' }),
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
     );
     expect(
       screen.getByText(/cannot be converted back to Quick Setup/iu),
@@ -465,8 +719,9 @@ describe('QuickWorkflowEditor', () => {
     );
     await user.clear(screen.getByLabelText('Workflow name'));
     await user.type(screen.getByLabelText('Workflow name'), 'Current draft');
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
     await user.click(
-      screen.getByRole('button', { name: 'Convert to detailed' }),
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
     );
     await user.click(
       screen.getByRole('checkbox', { name: 'Keep a Quick copy' }),
@@ -523,8 +778,9 @@ describe('QuickWorkflowEditor', () => {
         onSynchronizeConversion={onSynchronizeConversion}
       />,
     );
+    await user.click(screen.getByRole('button', { name: 'Setup mode' }));
     await user.click(
-      screen.getByRole('button', { name: 'Convert to detailed' }),
+      screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
     );
     await user.click(screen.getByRole('button', { name: 'Convert' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(

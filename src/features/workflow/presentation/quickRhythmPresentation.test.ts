@@ -18,6 +18,32 @@ const validInput: QuickRhythmPresentationInput = {
 };
 
 describe('createQuickRhythmPresentation', () => {
+  test('aggregates ordinary and long-break cycles with one reward summary', () => {
+    expect(
+      createQuickRhythmPresentation({
+        ...validInput,
+        cycleCount: '6',
+        longBreak: { enabled: true, frequency: '2', durationMinutes: '15' },
+        reward: { enabled: true, frequency: '2' },
+      }),
+    ).toEqual({
+      groups: [
+        {
+          breakType: 'Short break',
+          breakDurationMinutes: '5',
+          count: 3,
+          focusDurationMinutes: '25',
+        },
+        {
+          breakType: 'Long break',
+          breakDurationMinutes: '15',
+          count: 3,
+          focusDurationMinutes: '25',
+        },
+      ],
+      rewardCycles: [2, 4, 6],
+    });
+  });
   test.each([
     ['empty Focus duration', { focusDurationMinutes: '' }],
     ['sub-step Short Break duration', { shortBreakDurationMinutes: '0.2' }],
@@ -46,7 +72,9 @@ describe('createQuickRhythmPresentation', () => {
           durationMinutes: '0.2',
         },
       }),
-    ).toHaveLength(4);
+    ).toMatchObject({
+      groups: [{ breakType: 'Short break', count: 4 }],
+    });
   });
 
   test.each([

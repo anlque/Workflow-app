@@ -2,32 +2,17 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 
-import { createSession } from '@/features/session';
-import { createWorkflow } from '@/features/workflow';
 import { Dialog } from '@/shared';
 
 import { WorkflowStudioOverlay } from './WorkflowStudioOverlay';
 
-function session() {
-  return createSession(
-    'overlay-session',
-    createWorkflow({
-      id: 'overlay-workflow',
-      name: 'Overlay focus',
-      phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
-    }),
-    1_000,
-  );
-}
-
 describe('WorkflowStudioOverlay', () => {
-  test('is inert while closed and focuses Close when opened', () => {
+  test('is inert while closed and focuses the region when opened', () => {
     const onClose = vi.fn();
     const { container, rerender } = render(
       <WorkflowStudioOverlay
         open={false}
         reducedMotion={false}
-        session={null}
         onClose={onClose}
       >
         <button type="button">Studio action</button>
@@ -40,42 +25,31 @@ describe('WorkflowStudioOverlay', () => {
     expect(overlay).toHaveAttribute('aria-hidden', 'true');
 
     rerender(
-      <WorkflowStudioOverlay
-        open
-        reducedMotion={false}
-        session={null}
-        onClose={onClose}
-      >
+      <WorkflowStudioOverlay open reducedMotion={false} onClose={onClose}>
         <button type="button">Studio action</button>
       </WorkflowStudioOverlay>,
     );
     expect(
-      screen.getByRole('button', { name: 'Close Workflow Studio' }),
+      screen.getByRole('region', { name: 'Workflow Studio' }),
     ).toHaveFocus();
+    expect(
+      screen.queryByRole('button', { name: 'Close Workflow Studio' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Active session summary')).toBeNull();
     expect(overlay).not.toHaveAttribute('inert');
     expect(overlay).toHaveAttribute('data-reduced-motion', 'false');
   });
 
-  test('closes on Escape and keeps the active Session summary read-only', async () => {
+  test('closes on Escape without rendering persistent overlay chrome', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
-      <WorkflowStudioOverlay
-        open
-        reducedMotion
-        session={session()}
-        onClose={onClose}
-      >
+      <WorkflowStudioOverlay open reducedMotion onClose={onClose}>
         <p>Studio content</p>
       </WorkflowStudioOverlay>,
     );
 
-    expect(screen.getByLabelText('Active session summary')).toHaveTextContent(
-      'Overlay focus',
-    );
-    expect(
-      screen.queryByRole('button', { name: /pause|resume|stop/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Active session summary')).toBeNull();
     expect(
       screen.getByRole('region', { name: 'Workflow Studio' }),
     ).toHaveAttribute('data-reduced-motion', 'true');
@@ -88,12 +62,7 @@ describe('WorkflowStudioOverlay', () => {
     const onClose = vi.fn();
     const onDialogCancel = vi.fn();
     render(
-      <WorkflowStudioOverlay
-        open
-        reducedMotion={false}
-        session={null}
-        onClose={onClose}
-      >
+      <WorkflowStudioOverlay open reducedMotion={false} onClose={onClose}>
         <Dialog open title="Nested dialog" onCancel={onDialogCancel}>
           <button type="button">Nested action</button>
         </Dialog>
@@ -110,7 +79,7 @@ describe('WorkflowStudioOverlay', () => {
     expect(onDialogCancel).toHaveBeenCalledOnce();
   });
 
-  test('keeps Close available when Studio content fails', async () => {
+  test('offers Return to Focus when Studio content fails', async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     const Broken = () => {
@@ -118,20 +87,13 @@ describe('WorkflowStudioOverlay', () => {
     };
 
     render(
-      <WorkflowStudioOverlay
-        open
-        reducedMotion={false}
-        session={null}
-        onClose={onClose}
-      >
+      <WorkflowStudioOverlay open reducedMotion={false} onClose={onClose}>
         <Broken />
       </WorkflowStudioOverlay>,
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent('Studio chunk failed.');
-    await user.click(
-      screen.getByRole('button', { name: 'Close Workflow Studio' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Return to Focus' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

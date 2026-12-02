@@ -1,18 +1,19 @@
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { expect, test } from './extensionFixture';
+import {
+  expect,
+  openNewWorkflow,
+  openWorkflowLibrary,
+  test,
+} from './extensionFixture';
 
 async function createWorkflow(options: Page, name: string): Promise<void> {
-  const back = options.getByRole('button', { name: 'Back to workflows' });
-  const create = options.getByRole('button', { name: 'New workflow' });
-  await back.or(create).waitFor();
-  if (await back.isVisible()) await back.click();
-  await create.click();
+  await openNewWorkflow(options);
   await options.getByRole('button', { name: 'Detailed setup' }).click();
   await options.getByLabel('Workflow name').fill(name);
   await options.getByRole('button', { name: 'Save workflow' }).click();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(options);
   await expect(
     options.getByRole('button', { name: `Open ${name}` }),
   ).toBeVisible();
@@ -84,13 +85,11 @@ test('renames imported Role collisions and keeps references inside the package',
       },
     ],
   });
-  const back = options.getByRole('button', { name: 'Back to workflows' });
   const importAction = options.getByRole('button', {
     name: 'Import workflow',
     exact: true,
   });
-  await back.or(importAction).waitFor();
-  if (await back.isVisible()) await back.click();
+  await openWorkflowLibrary(options);
   await expect(importAction).toBeVisible();
   const input = options.getByLabel('Import workflow file');
   const file = {
@@ -161,7 +160,7 @@ test('rejects a corrupt Workflow package without changing existing data', async 
   );
 
   await options.reload();
-  await options.getByRole('button', { name: 'Back to workflows' }).click();
+  await openWorkflowLibrary(options);
   await expect(
     options.getByRole('button', { name: 'Open Keep me' }),
   ).toBeVisible();

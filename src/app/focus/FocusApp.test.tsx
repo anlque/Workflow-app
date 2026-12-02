@@ -265,7 +265,7 @@ describe('FocusApp', () => {
     await user.click(
       screen.getByRole('button', { name: 'Open Workflow Studio' }),
     );
-    await screen.findByRole('button', { name: 'Close Workflow Studio' });
+    await screen.findByRole('region', { name: 'Workflow Studio' });
     fireEvent.keyDown(document.body, { code: 'Space' });
     expect(deps.pause).not.toHaveBeenCalled();
   });
@@ -439,8 +439,12 @@ describe('FocusApp', () => {
     await user.click(trigger);
 
     expect(
-      await screen.findByRole('button', { name: 'Close Workflow Studio' }),
+      await screen.findByRole('region', { name: 'Workflow Studio' }),
     ).toHaveFocus();
+    expect(
+      screen.queryByRole('button', { name: 'Close Workflow Studio' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Active session summary')).toBeNull();
     await waitFor(() => {
       expect(deps.loadStudio).toHaveBeenCalledOnce();
     });
@@ -455,7 +459,7 @@ describe('FocusApp', () => {
     );
 
     await user.click(trigger);
-    await screen.findByRole('button', { name: 'Close Workflow Studio' });
+    await screen.findByRole('region', { name: 'Workflow Studio' });
 
     await user.keyboard('{Escape}');
     expect(trigger).toHaveFocus();
@@ -499,10 +503,8 @@ describe('FocusApp', () => {
     await user.click(
       screen.getByRole('button', { name: 'Open Workflow Studio' }),
     );
-    await screen.findByRole('button', { name: 'Close Workflow Studio' });
-    await user.click(
-      screen.getByRole('button', { name: 'Close Workflow Studio' }),
-    );
+    await screen.findByRole('region', { name: 'Workflow Studio' });
+    await user.click(screen.getByRole('button', { name: 'Focus' }));
     await user.click(
       screen.getByRole('button', { name: 'Open Workflow Studio' }),
     );
@@ -529,9 +531,7 @@ describe('FocusApp', () => {
     const name = await screen.findByLabelText('Workflow name');
     await user.clear(name);
     await user.type(name, 'Unsaved name');
-    await user.click(
-      screen.getByRole('button', { name: 'Close Workflow Studio' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Focus' }));
     await user.click(
       screen.getByRole('button', { name: 'Open Workflow Studio' }),
     );
@@ -587,9 +587,7 @@ describe('FocusApp', () => {
         'First workflow',
       );
     });
-    await user.click(
-      screen.getByRole('button', { name: 'Close Workflow Studio' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Focus' }));
 
     expect(
       await screen.findByRole('button', {
@@ -634,9 +632,7 @@ describe('FocusApp', () => {
     });
 
     expect(document.querySelector('dialog.dialog--reward')).toBeNull();
-    await user.click(
-      screen.getByRole('button', { name: 'Close Workflow Studio' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Focus' }));
     expect(
       await screen.findByRole('dialog', { name: 'Reward unlocked' }),
     ).toBeVisible();

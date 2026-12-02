@@ -25,7 +25,9 @@ import {
   WorkflowEditorChromeActions,
   WorkflowEditorChromeIdentity,
   WorkflowEditorChromeStatus,
+  WorkflowEditorChromeModeAction,
 } from './WorkflowEditorChrome';
+import { WorkflowModeSwitcher } from './WorkflowModeSwitcher';
 import {
   useWorkflowEditor,
   validateWorkflowDraft,
@@ -38,6 +40,7 @@ export type WorkflowEditorProps = Readonly<{
   workflow?: Workflow;
   assetReferenceTransform?: AssetReferenceTransform;
   workflowId: string;
+  initiallyDirty?: boolean;
   assets: readonly Asset[];
   onSave(input: CreateWorkflowInput): Promise<void>;
   onUploadAsset?: AssetPickerUpload | undefined;
@@ -45,6 +48,8 @@ export type WorkflowEditorProps = Readonly<{
   loadAssetBlob?: ((id: AssetId) => Promise<Blob | null>) | undefined;
   createObjectUrl?: ((blob: Blob) => string) | undefined;
   revokeObjectUrl?: ((url: string) => void) | undefined;
+  onSwitchNewMode?(): void;
+  onDirtyChange?(dirty: boolean): void;
 }>;
 
 const unavailableAssetBlob = () => Promise.resolve(null);
@@ -71,6 +76,7 @@ export function WorkflowEditor({
   workflow,
   assetReferenceTransform,
   workflowId,
+  initiallyDirty = false,
   assets,
   onSave,
   onUploadAsset,
@@ -78,8 +84,10 @@ export function WorkflowEditor({
   loadAssetBlob = unavailableAssetBlob,
   createObjectUrl = unusedObjectUrl,
   revokeObjectUrl = ignoreObjectUrl,
+  onSwitchNewMode,
+  onDirtyChange,
 }: WorkflowEditorProps) {
-  const editor = useWorkflowEditor(workflowId, workflow);
+  const editor = useWorkflowEditor(workflowId, workflow, initiallyDirty);
   const appliedAssetReferenceTransform = useRef(assetReferenceTransform);
   const [errors, setErrors] = useState<WorkflowDraftErrors>({});
   const [pending, setPending] = useState(false);
@@ -111,6 +119,8 @@ export function WorkflowEditor({
   const phaseDurationInputs = useRef(new Map<string, HTMLInputElement>());
   const phaseActionTriggers = useRef(new Map<string, HTMLButtonElement>());
   const phaseActionsMenu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => onDirtyChange?.(editor.dirty), [editor.dirty, onDirtyChange]);
 
   useEffect(() => {
     if (
@@ -362,6 +372,7 @@ export function WorkflowEditor({
     setPending(true);
     try {
       await onSave(validation.input);
+      editor.markSaved();
       setSaved(true);
       saveStatusTimer.current = window.setTimeout(() => {
         setSaved(false);
@@ -553,6 +564,19 @@ export function WorkflowEditor({
           </span>
         ) : null}
       </WorkflowEditorChromeStatus>
+      <WorkflowEditorChromeModeAction>
+        <WorkflowModeSwitcher
+          mode="detailed"
+          {...(workflow === undefined
+            ? onSwitchNewMode === undefined
+              ? {}
+              : { onSelectQuick: onSwitchNewMode }
+            : {
+                quickDisabledReason:
+                  'Reverse conversion to Quick setup is not supported.',
+              })}
+        />
+      </WorkflowEditorChromeModeAction>
 
       <p className="editor-introduction">
         Shape the sequence, atmosphere and optional reward ritual.
@@ -574,7 +598,13 @@ export function WorkflowEditor({
           <Field label="Workflow name" error={errors['name']}>
             <input
               form={formId}
+              placeholder="Enter workflow name"
               value={editor.draft.name}
+              onFocus={(event) => {
+                if (event.currentTarget.value === 'Untitled workflow') {
+                  event.currentTarget.select();
+                }
+              }}
               onChange={(event) => {
                 editor.setName(event.target.value);
               }}

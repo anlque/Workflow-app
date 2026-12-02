@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import type { Asset } from '@/features/assets';
+import { assetRoleKey, type Asset, type AssetId } from '@/features/assets';
 import {
   AssetPicker,
+  AssetPreview,
+  type AssetPickerValue,
   type AssetPickerUpload,
   type AssetPickerUploadSynchronization,
 } from '@/features/assets/studio';
@@ -17,9 +19,14 @@ import {
   WorkflowEditorChromeStatus,
   WorkflowEditorChromeModeAction,
 } from './WorkflowEditorChrome';
-import { formatRewardWeightPresentation } from './rewardWeightPresentation';
+import {
+  formatRewardWeightPresentation,
+  normalizeRewardWeights,
+} from './rewardWeightPresentation';
+import { WorkflowModeSwitcher } from './WorkflowModeSwitcher';
 import {
   useQuickWorkflowEditor,
+  parseRewardProbabilityTenths,
   validateQuickWorkflowDraft,
   type QuickEnvironmentDraft,
 } from './useQuickWorkflowEditor';
@@ -33,9 +40,13 @@ export type QuickWorkflowEditorProps = Readonly<{
     input: Extract<CreateWorkflowInput, { mode: 'quick' }>,
     keepQuickCopy: boolean,
   ): Promise<void>;
+  onConvertNew?(input: Extract<CreateWorkflowInput, { mode: 'quick' }>): void;
   onSynchronizeConversion?(): Promise<void>;
   onUploadAsset?: AssetPickerUpload;
   onSynchronizeAssetUpload?: AssetPickerUploadSynchronization;
+  loadAssetBlob?: ((id: AssetId) => Promise<Blob | null>) | undefined;
+  createObjectUrl?: ((blob: Blob) => string) | undefined;
+  revokeObjectUrl?: ((url: string) => void) | undefined;
   onDirtyChange?(dirty: boolean): void;
 }>;
 
@@ -47,19 +58,29 @@ export function QuickWorkflowEditor({
   assets,
   onSave,
   onConvert,
+  onConvertNew,
   onSynchronizeConversion,
   onUploadAsset,
   onSynchronizeAssetUpload,
+  loadAssetBlob = () => Promise.resolve(null),
+  createObjectUrl = () => '',
+  revokeObjectUrl = () => undefined,
   onDirtyChange,
 }: QuickWorkflowEditorProps) {
+  const readDrawerModal = (): boolean => {
+    const matchMedia = Reflect.get(window, 'matchMedia') as
+      typeof window.matchMedia | undefined;
+    return matchMedia?.('(max-width: 64rem)').matches ?? false;
+  };
   const editor = useQuickWorkflowEditor(workflowId, workflow);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerModal, setDrawerModal] = useState(
-    () => window.matchMedia?.('(max-width: 64rem)').matches ?? false,
-  );
+  const [drawerState, setDrawerState] = useState<
+    'closed' | 'opening' | 'open' | 'closing'
+  >('closed');
+  const drawerOpen = drawerState !== 'closed';
+  const [drawerModal, setDrawerModal] = useState(readDrawerModal);
   const [saved, setSaved] = useState(false);
   const [conversionOpen, setConversionOpen] = useState(false);
   const [keepQuickCopy, setKeepQuickCopy] = useState(false);
@@ -68,6 +89,7 @@ export function QuickWorkflowEditor({
   const [conversionError, setConversionError] = useState<string | null>(null);
   const saveStatusTimer = useRef<number | undefined>(undefined);
   const configureSidesButton = useRef<HTMLButtonElement>(null);
+  const restoreDrawerFocus = useRef(false);
   const rewardInputs = useRef(new Map<string, HTMLInputElement>());
   const [pendingRewardFocusKey, setPendingRewardFocusKey] = useState<
     string | null
@@ -90,12 +112,18 @@ export function QuickWorkflowEditor({
   useEffect(() => onDirtyChange?.(editor.dirty), [editor.dirty, onDirtyChange]);
 
   useEffect(() => {
-    const query = window.matchMedia?.('(max-width: 64rem)');
-    if (query === undefined) return;
-    const synchronize = () => setDrawerModal(query.matches);
+    const matchMedia = Reflect.get(window, 'matchMedia') as
+      typeof window.matchMedia | undefined;
+    if (matchMedia === undefined) return;
+    const query = matchMedia('(max-width: 64rem)');
+    const synchronize = () => {
+      setDrawerModal(query.matches);
+    };
     synchronize();
     query.addEventListener('change', synchronize);
-    return () => query.removeEventListener('change', synchronize);
+    return () => {
+      query.removeEventListener('change', synchronize);
+    };
   }, []);
 
   function clearSavedStatus(): void {
@@ -116,6 +144,12 @@ export function QuickWorkflowEditor({
     setPendingRewardFocusKey(null);
   }, [drawerOpen, pendingRewardFocusKey]);
 
+  useEffect(() => {
+    if (drawerState !== 'closed' || !restoreDrawerFocus.current) return;
+    restoreDrawerFocus.current = false;
+    configureSidesButton.current?.focus();
+  }, [drawerState]);
+
   useEffect(
     () => () => {
       if (saveStatusTimer.current !== undefined) {
@@ -134,9 +168,28 @@ export function QuickWorkflowEditor({
     });
   }
 
+  function openRewardDrawer(): void {
+    setDrawerState('opening');
+    window.requestAnimationFrame(() => {
+      setDrawerState((current) => (current === 'opening' ? 'open' : current));
+    });
+  }
+
+  function finishClosingRewardDrawer(): void {
+    restoreDrawerFocus.current = true;
+    setDrawerState('closed');
+  }
+
   function closeRewardDrawer(): void {
-    setDrawerOpen(false);
-    queueMicrotask(() => configureSidesButton.current?.focus());
+    const matchMedia = Reflect.get(window, 'matchMedia') as
+      typeof window.matchMedia | undefined;
+    const reducedMotion =
+      matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    if (drawerModal || reducedMotion) {
+      finishClosingRewardDrawer();
+      return;
+    }
+    setDrawerState('closing');
   }
 
   function updatePhase(phase: PhaseKey, patch: Partial<QuickEnvironmentDraft>) {
@@ -195,32 +248,97 @@ export function QuickWorkflowEditor({
 
   function phaseFields(phase: PhaseKey, label: string) {
     const value = editor.draft[phase];
+    const resolveAsset = (
+      reference: AssetPickerValue | undefined,
+      kind: Asset['kind'],
+    ): Asset | undefined =>
+      assets.find(
+        (asset) =>
+          asset.kind === kind &&
+          (reference?.type === 'direct'
+            ? asset.id === reference.assetId
+            : reference?.type === 'role'
+              ? asset.role !== undefined &&
+                assetRoleKey(asset.role) === assetRoleKey(reference.role)
+              : false),
+      );
+    const image = resolveAsset(value.backgroundAsset, 'image');
+    const audio = resolveAsset(value.audioAsset, 'audio');
     return (
       <div className="quick-setup__section-fields">
-        <AssetPicker
-          label={`${label} background image`}
-          visibleLabel="Image"
-          kind="image"
-          assets={assets}
-          value={value.backgroundAsset}
-          onChange={(backgroundAsset) => {
-            updatePhase(phase, { backgroundAsset });
-          }}
-          onUpload={onUploadAsset}
-          onSynchronizeUpload={onSynchronizeAssetUpload}
-        />
-        <AssetPicker
-          label={`${label} ambient audio`}
-          visibleLabel="Audio"
-          kind="audio"
-          assets={assets}
-          value={value.audioAsset}
-          onChange={(audioAsset) => {
-            updatePhase(phase, { audioAsset });
-          }}
-          onUpload={onUploadAsset}
-          onSynchronizeUpload={onSynchronizeAssetUpload}
-        />
+        <div className="quick-phase-asset-row quick-phase-asset-row--image">
+          <div
+            className="quick-phase-asset-row__preview"
+            aria-hidden={image === undefined}
+          >
+            {image === undefined ? (
+              <Icon name="image" size={20} />
+            ) : (
+              <AssetPreview
+                asset={image}
+                loadBlob={loadAssetBlob}
+                createObjectUrl={createObjectUrl}
+                revokeObjectUrl={revokeObjectUrl}
+              />
+            )}
+          </div>
+          <div className="quick-phase-asset-row__content">
+            <div className="quick-phase-asset-row__heading">
+              <Icon name="image" size={16} />
+              <strong>Image</strong>
+              <span>{image?.name ?? 'No image selected'}</span>
+            </div>
+            <AssetPicker
+              label={`${label} background image`}
+              visibleLabel="Choose image"
+              kind="image"
+              assets={assets}
+              value={value.backgroundAsset}
+              onChange={(backgroundAsset) => {
+                updatePhase(phase, { backgroundAsset });
+              }}
+              onUpload={onUploadAsset}
+              onSynchronizeUpload={onSynchronizeAssetUpload}
+            />
+          </div>
+        </div>
+        <div className="quick-phase-asset-row quick-phase-asset-row--audio">
+          <div
+            className="quick-phase-asset-row__preview"
+            aria-hidden={audio === undefined}
+          >
+            {audio === undefined ? (
+              <Icon name="music" size={20} />
+            ) : (
+              <AssetPreview
+                asset={audio}
+                loadBlob={loadAssetBlob}
+                createObjectUrl={createObjectUrl}
+                revokeObjectUrl={revokeObjectUrl}
+                audioPresentation="compact"
+              />
+            )}
+          </div>
+          <div className="quick-phase-asset-row__content">
+            <div className="quick-phase-asset-row__heading">
+              <Icon name="music" size={16} />
+              <strong>Audio</strong>
+              <span>{audio?.name ?? 'No audio selected'}</span>
+            </div>
+            <AssetPicker
+              label={`${label} ambient audio`}
+              visibleLabel="Choose audio"
+              kind="audio"
+              assets={assets}
+              value={value.audioAsset}
+              onChange={(audioAsset) => {
+                updatePhase(phase, { audioAsset });
+              }}
+              onUpload={onUploadAsset}
+              onSynchronizeUpload={onSynchronizeAssetUpload}
+            />
+          </div>
+        </div>
         <Field label="Color">
           <input
             aria-label={`${label} background color`}
@@ -234,21 +352,67 @@ export function QuickWorkflowEditor({
     );
   }
 
+  const formId = `quick-workflow-editor-${workflowId}`;
   const rewardWeightPresentation = formatRewardWeightPresentation(
     editor.draft.rewardDice.sides.map(({ weight }) => weight),
   );
-  const formId = `quick-workflow-editor-${workflowId}`;
+  const rewardProbabilityTotal = editor.draft.rewardDice.sides.reduce(
+    (total, { weight }) => total + (parseRewardProbabilityTenths(weight) ?? 0),
+    0,
+  );
+  const rewardProbabilitiesValid =
+    editor.draft.rewardDice.sides.length > 0 &&
+    editor.draft.rewardDice.sides.every(({ weight }) => {
+      return parseRewardProbabilityTenths(weight) !== null;
+    }) &&
+    rewardProbabilityTotal === 1_000;
+  const probabilityTotalErrorId = `${formId}-reward-probability-total-error`;
+
+  function firstRewardErrorFocusKey(
+    validationErrors: Readonly<Record<string, string>>,
+  ): string | null {
+    const fieldErrorKey = Object.keys(validationErrors).find((key) =>
+      /^reward:[^:]+:(icon|title|weight)$/u.test(key),
+    );
+    if (fieldErrorKey !== undefined) return fieldErrorKey;
+    return validationErrors['reward:probabilityTotal'] === undefined
+      ? null
+      : editor.draft.rewardDice.sides[0] === undefined
+        ? null
+        : `reward:${editor.draft.rewardDice.sides[0].key}:weight`;
+  }
+
+  function applyRewardChanges(): void {
+    const result = validateQuickWorkflowDraft(editor.draft);
+    const rewardErrors = result.valid
+      ? {}
+      : Object.fromEntries(
+          Object.entries(result.errors).filter(([key]) =>
+            key.startsWith('reward:'),
+          ),
+        );
+    setErrors((current) => ({
+      ...Object.fromEntries(
+        Object.entries(current).filter(([key]) => !key.startsWith('reward:')),
+      ),
+      ...rewardErrors,
+    }));
+    const focusKey = firstRewardErrorFocusKey(rewardErrors);
+    if (focusKey !== null) {
+      setPendingRewardFocusKey(focusKey);
+      return;
+    }
+    closeRewardDrawer();
+  }
 
   async function save() {
     const result = validateQuickWorkflowDraft(editor.draft);
     if (!result.valid) {
       setErrors(result.errors);
-      const rewardErrorKey = Object.keys(result.errors).find((key) =>
-        /^reward:[^:]+:(icon|title|weight)$/u.test(key),
-      );
-      if (rewardErrorKey !== undefined) {
+      const rewardErrorKey = firstRewardErrorFocusKey(result.errors);
+      if (rewardErrorKey !== null) {
         setPendingRewardFocusKey(rewardErrorKey);
-        setDrawerOpen(true);
+        openRewardDrawer();
       }
       return;
     }
@@ -272,20 +436,23 @@ export function QuickWorkflowEditor({
   }
 
   async function convert() {
-    if (onConvert === undefined || onSynchronizeConversion === undefined)
-      return;
     setConversionError(null);
     setConverting(true);
     try {
+      const result = validateQuickWorkflowDraft(editor.draft);
+      if (!result.valid) {
+        setErrors(result.errors);
+        setConversionError('Review the highlighted fields before converting.');
+        return;
+      }
+      if (workflow === undefined) {
+        onConvertNew?.(result.input);
+        setConversionOpen(false);
+        return;
+      }
+      if (onConvert === undefined || onSynchronizeConversion === undefined)
+        return;
       if (!conversionCommitted) {
-        const result = validateQuickWorkflowDraft(editor.draft);
-        if (!result.valid) {
-          setErrors(result.errors);
-          setConversionError(
-            'Review the highlighted fields before converting.',
-          );
-          return;
-        }
         setErrors({});
         await onConvert(result.input, keepQuickCopy);
         setConversionCommitted(true);
@@ -331,27 +498,24 @@ export function QuickWorkflowEditor({
         ) : null}
       </WorkflowEditorChromeStatus>
       <WorkflowEditorChromeModeAction>
-        {workflow === undefined || onConvert === undefined ? (
-          <span className="workflow-studio-shell__mode-indicator">
-            <Icon name="quick" size={18} />
-            Quick setup
-          </span>
-        ) : (
-          <Button
-            variant="secondary"
-            type="button"
-            aria-label="Convert to detailed"
-            onClick={() => {
+        <WorkflowModeSwitcher
+          mode="quick"
+          onSelectDetailed={() => {
+            if (workflow === undefined) {
+              const result = validateQuickWorkflowDraft(editor.draft);
+              if (!result.valid) {
+                setErrors(result.errors);
+                return;
+              }
+              setConversionError(null);
+              setConversionOpen(true);
+            } else if (onConvert !== undefined) {
               setConversionError(null);
               setKeepQuickCopy(false);
               setConversionOpen(true);
-            }}
-          >
-            <Icon name="quick" size={18} />
-            Quick setup
-            <Icon name="arrowDown" size={16} />
-          </Button>
-        )}
+            }
+          }}
+        />
       </WorkflowEditorChromeModeAction>
       {Object.keys(errors).length === 0 ? null : (
         <p className="feedback feedback--error" role="alert">
@@ -368,7 +532,13 @@ export function QuickWorkflowEditor({
           <Field label="Workflow name" error={errors['name']}>
             <input
               form={formId}
+              placeholder="Enter workflow name"
               value={editor.draft.name}
+              onFocus={(event) => {
+                if (event.currentTarget.value === 'Untitled workflow') {
+                  event.currentTarget.select();
+                }
+              }}
               onChange={(event) => {
                 editor.setName(event.target.value);
               }}
@@ -535,7 +705,7 @@ export function QuickWorkflowEditor({
               type="button"
               variant="secondary"
               onClick={() => {
-                setDrawerOpen(true);
+                openRewardDrawer();
               }}
             >
               Configure sides
@@ -560,33 +730,33 @@ export function QuickWorkflowEditor({
             className="quick-setup__rhythm-track"
             aria-label="Generated rhythm"
           >
-            {rhythm.map((cycle) => (
+            {rhythm.groups.map((group) => (
               <li
                 className="quick-setup__rhythm-cycle"
-                key={cycle.cycleNumber}
-                aria-label={`Cycle ${String(cycle.cycleNumber)}: Focus, ${cycle.focusDurationMinutes} minutes; ${cycle.breakType}, ${cycle.breakDurationMinutes} minutes${cycle.rewardAfterCycle ? `; Reward after cycle ${String(cycle.cycleNumber)}` : ''}`}
+                key={group.breakType}
+                aria-label={`${String(group.count)} cycles: Focus, ${group.focusDurationMinutes} minutes; ${group.breakType}, ${group.breakDurationMinutes} minutes`}
               >
-                <strong>Cycle {cycle.cycleNumber}</strong>
+                <strong>{group.count} cycles</strong>
                 <span className="quick-setup__rhythm-phase quick-setup__rhythm-phase--focus">
-                  Focus · {cycle.focusDurationMinutes} min
+                  Focus · {group.focusDurationMinutes} min
                 </span>
                 <span aria-hidden="true">→</span>
                 <span
                   className={`quick-setup__rhythm-phase ${
-                    cycle.breakType === 'Long break'
+                    group.breakType === 'Long break'
                       ? 'quick-setup__rhythm-phase--long-break'
                       : 'quick-setup__rhythm-phase--break'
                   }`}
                 >
-                  {cycle.breakType} · {cycle.breakDurationMinutes} min
+                  {group.breakType} · {group.breakDurationMinutes} min
                 </span>
-                {cycle.rewardAfterCycle ? (
-                  <span className="quick-setup__rhythm-reward">
-                    Reward after cycle {cycle.cycleNumber}
-                  </span>
-                ) : null}
               </li>
             ))}
+            {rhythm.rewardCycles.length === 0 ? null : (
+              <li className="quick-setup__rhythm-reward">
+                Reward after cycles {rhythm.rewardCycles.join(', ')}
+              </li>
+            )}
           </ol>
         )}
       </section>
@@ -607,27 +777,62 @@ export function QuickWorkflowEditor({
         modal={drawerModal}
         presentation="side-sheet"
         title="Reward sides drawer"
+        state={drawerState}
+        onTransitionEnd={(event) => {
+          if (
+            drawerState === 'closing' &&
+            event.propertyName === 'transform' &&
+            event.currentTarget === event.target
+          ) {
+            finishClosingRewardDrawer();
+          }
+        }}
         onCancel={() => {
           closeRewardDrawer();
         }}
       >
+        <Button
+          type="button"
+          variant="quiet"
+          iconOnly
+          className="quick-reward-drawer__close"
+          aria-label="Close Reward sides drawer"
+          onClick={closeRewardDrawer}
+        >
+          <Icon name="close" size={18} />
+        </Button>
         <p className="quick-reward-drawer__description">
           Choose what can appear after a completed cycle.
         </p>
-        <div className="quick-reward-drawer__summary">
+        <div
+          className="quick-reward-drawer__summary"
+          aria-describedby={
+            errors['reward:probabilityTotal'] === undefined
+              ? undefined
+              : probabilityTotalErrorId
+          }
+        >
           <strong>{String(editor.draft.rewardDice.sides.length)} sides</strong>
-          {rewardWeightPresentation.summary === null ? null : (
+          {!rewardProbabilitiesValid ||
+          rewardWeightPresentation.summary === null ? null : (
             <span>{rewardWeightPresentation.summary}</span>
           )}
         </div>
+        {errors['reward:probabilityTotal'] === undefined ? null : (
+          <p
+            className="field__error quick-reward-drawer__probability-error"
+            id={probabilityTotalErrorId}
+            role="alert"
+          >
+            {errors['reward:probabilityTotal']}
+          </p>
+        )}
         <div className="quick-reward-drawer__sides quick-reward-drawer__sides--scrollable">
           {editor.draft.rewardDice.sides.map((side, index) => (
             <fieldset className="quick-reward-side" key={side.key}>
               <legend>Reward side {String(index + 1)}</legend>
-              <span className="quick-reward-side__chance">
-                {rewardWeightPresentation.sides[index]}
-              </span>
               <Field
+                className="quick-reward-side__icon-field"
                 label={`Reward side ${String(index + 1)} icon`}
                 error={errors[`reward:${side.key}:icon`]}
               >
@@ -654,6 +859,7 @@ export function QuickWorkflowEditor({
                 />
               </Field>
               <Field
+                className="quick-reward-side__title-field"
                 label={`Reward side ${String(index + 1)} title`}
                 error={errors[`reward:${side.key}:title`]}
               >
@@ -679,37 +885,45 @@ export function QuickWorkflowEditor({
                   }}
                 />
               </Field>
-              <Field
-                label={`Reward side ${String(index + 1)} weight`}
-                hint="Optional when all sides are equal."
-                error={errors[`reward:${side.key}:weight`]}
-              >
-                <input
-                  ref={(element) => {
-                    const key = `reward:${side.key}:weight`;
-                    if (element === null) rewardInputs.current.delete(key);
-                    else rewardInputs.current.set(key, element);
-                  }}
-                  inputMode="decimal"
-                  value={side.weight}
-                  onChange={(event) => {
-                    editor.setDraft((current) => ({
-                      ...current,
-                      rewardDice: {
-                        ...current.rewardDice,
-                        sides: current.rewardDice.sides.map((value) =>
-                          value.key === side.key
-                            ? { ...value, weight: event.target.value }
-                            : value,
-                        ),
-                      },
-                    }));
-                  }}
-                />
-              </Field>
+              <div className="quick-reward-side__weight-field">
+                <Field
+                  label={`Reward side ${String(index + 1)} probability`}
+                  error={errors[`reward:${side.key}:weight`]}
+                >
+                  <input
+                    ref={(element) => {
+                      const key = `reward:${side.key}:weight`;
+                      if (element === null) rewardInputs.current.delete(key);
+                      else rewardInputs.current.set(key, element);
+                    }}
+                    type="number"
+                    min={0.1}
+                    max={100}
+                    step={0.1}
+                    value={side.weight}
+                    onChange={(event) => {
+                      editor.setDraft((current) => ({
+                        ...current,
+                        rewardDice: {
+                          ...current.rewardDice,
+                          sides: current.rewardDice.sides.map((value) =>
+                            value.key === side.key
+                              ? { ...value, weight: event.target.value }
+                              : value,
+                          ),
+                        },
+                      }));
+                    }}
+                  />
+                </Field>
+                <span className="quick-reward-side__suffix" aria-hidden="true">
+                  %
+                </span>
+              </div>
               <Button
                 type="button"
                 variant="quiet"
+                iconOnly
                 disabled={editor.draft.rewardDice.sides.length <= 2}
                 aria-label={`Remove Reward side ${String(index + 1)}`}
                 onClick={() => {
@@ -717,14 +931,23 @@ export function QuickWorkflowEditor({
                     ...current,
                     rewardDice: {
                       ...current.rewardDice,
-                      sides: current.rewardDice.sides.filter(
-                        (value) => value.key !== side.key,
-                      ),
+                      sides: (() => {
+                        const remaining = current.rewardDice.sides.filter(
+                          (value) => value.key !== side.key,
+                        );
+                        const weights = normalizeRewardWeights(
+                          remaining.map(({ weight }) => weight),
+                        );
+                        return remaining.map((value, currentIndex) => ({
+                          ...value,
+                          weight: weights[currentIndex] ?? value.weight,
+                        }));
+                      })(),
                     },
                   }));
                 }}
               >
-                Remove
+                <Icon name="trash" size={18} />
               </Button>
             </fieldset>
           ))}
@@ -736,15 +959,24 @@ export function QuickWorkflowEditor({
                 ...current,
                 rewardDice: {
                   ...current.rewardDice,
-                  sides: [
-                    ...current.rewardDice.sides,
-                    {
-                      key: crypto.randomUUID(),
-                      icon: '',
-                      title: '',
-                      weight: '',
-                    },
-                  ],
+                  sides: (() => {
+                    const next = [
+                      ...current.rewardDice.sides,
+                      {
+                        key: crypto.randomUUID(),
+                        icon: '',
+                        title: '',
+                        weight: '1',
+                      },
+                    ];
+                    const weights = normalizeRewardWeights(
+                      next.map(({ weight }) => weight),
+                    );
+                    return next.map((value, index) => ({
+                      ...value,
+                      weight: weights[index] ?? value.weight,
+                    }));
+                  })(),
                 },
               }));
             }}
@@ -762,13 +994,7 @@ export function QuickWorkflowEditor({
           >
             Cancel
           </Button>
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
-              closeRewardDrawer();
-            }}
-          >
+          <Button type="button" variant="primary" onClick={applyRewardChanges}>
             Apply changes
           </Button>
         </div>
@@ -785,7 +1011,7 @@ export function QuickWorkflowEditor({
           This Workflow cannot be converted back to Quick Setup. Its current
           Phases, Environments and Reward behavior will be preserved.
         </p>
-        {conversionCommitted ? null : (
+        {workflow === undefined || conversionCommitted ? null : (
           <label className="check-control">
             <input
               type="checkbox"
@@ -828,7 +1054,7 @@ export function QuickWorkflowEditor({
           >
             {conversionCommitted
               ? 'Retry sync'
-              : editor.dirty
+              : workflow !== undefined && editor.dirty
                 ? 'Save and convert'
                 : 'Convert'}
           </Button>

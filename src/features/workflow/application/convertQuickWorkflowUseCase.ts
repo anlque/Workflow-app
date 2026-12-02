@@ -50,6 +50,20 @@ function detailedInput(
   };
 }
 
+export function materializeQuickWorkflowAsDetailed(
+  input: CreateQuickWorkflowInput,
+) {
+  const quick = createWorkflow(input);
+  if (quick.mode !== 'quick')
+    throw new WorkflowApplicationError(
+      'Only a Quick Workflow can be converted.',
+    );
+  const detailed = createWorkflow(detailedInput(quick));
+  if (detailed.mode !== 'detailed')
+    throw new WorkflowApplicationError('Detailed conversion failed.');
+  return detailed;
+}
+
 function copyName(source: string, workflows: readonly Workflow[]): string {
   const names = new Set(workflows.map(({ name }) => name.toLocaleLowerCase()));
   for (let suffix = 1; suffix <= workflows.length + 1; suffix += 1) {
@@ -90,9 +104,7 @@ export async function convertQuickWorkflowUseCase(
     throw new WorkflowApplicationError(
       'Only a Quick Workflow can be converted.',
     );
-  const converted = createWorkflow(detailedInput(current));
-  if (converted.mode !== 'detailed')
-    throw new WorkflowApplicationError('Detailed conversion failed.');
+  const converted = materializeQuickWorkflowAsDetailed(input.input);
 
   const quick = workflows.filter(
     (workflow) => workflow.mode === 'quick' && workflow.id !== source.id,

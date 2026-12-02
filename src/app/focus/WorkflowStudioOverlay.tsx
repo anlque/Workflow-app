@@ -1,9 +1,11 @@
 import { Component, Suspense, useEffect, useRef, type ReactNode } from 'react';
 
-import { CompactSessionSummary, type Session } from '@/features/session';
 import { Button } from '@/shared';
 
-type ContentBoundaryProps = Readonly<{ children: ReactNode }>;
+type ContentBoundaryProps = Readonly<{
+  children: ReactNode;
+  onClose(): void;
+}>;
 type ContentBoundaryState = Readonly<{ error: string | null }>;
 
 class StudioContentBoundary extends Component<
@@ -26,9 +28,14 @@ class StudioContentBoundary extends Component<
     return this.state.error === null ? (
       this.props.children
     ) : (
-      <p className="feedback feedback--error" role="alert">
-        {this.state.error}
-      </p>
+      <div className="workflow-studio-overlay__fallback">
+        <p className="feedback feedback--error" role="alert">
+          {this.state.error}
+        </p>
+        <Button variant="secondary" onClick={this.props.onClose}>
+          Return to Focus
+        </Button>
+      </div>
     );
   }
 }
@@ -36,7 +43,6 @@ class StudioContentBoundary extends Component<
 export type WorkflowStudioOverlayProps = Readonly<{
   open: boolean;
   reducedMotion: boolean;
-  session: Session | null;
   onClose(): void;
   children: ReactNode;
 }>;
@@ -44,21 +50,22 @@ export type WorkflowStudioOverlayProps = Readonly<{
 export function WorkflowStudioOverlay({
   open,
   reducedMotion,
-  session,
   onClose,
   children,
 }: WorkflowStudioOverlayProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const overlayRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    if (open) overlayRef.current?.focus();
   }, [open]);
 
   return (
     <section
+      ref={overlayRef}
       className="workflow-studio-overlay"
       role="region"
       aria-label="Workflow Studio"
+      tabIndex={-1}
       aria-hidden={open ? undefined : true}
       inert={open ? undefined : true}
       data-open={open ? 'true' : 'false'}
@@ -76,18 +83,8 @@ export function WorkflowStudioOverlay({
         }
       }}
     >
-      <header className="workflow-studio-overlay__header">
-        {session === null ? null : (
-          <section aria-label="Active session summary">
-            <CompactSessionSummary session={session} />
-          </section>
-        )}
-        <Button buttonRef={closeRef} variant="secondary" onClick={onClose}>
-          Close Workflow Studio
-        </Button>
-      </header>
       <div className="workflow-studio-overlay__content">
-        <StudioContentBoundary>
+        <StudioContentBoundary onClose={onClose}>
           <Suspense fallback={<p role="status">Loading Workflow Studio…</p>}>
             {children}
           </Suspense>

@@ -187,6 +187,7 @@ export function planCaptureRun(requestedIds) {
   if (needsOptions) stages.push('options');
   if (
     needsDetailed ||
+    needsQuick ||
     needsAssetLibrary ||
     needsWorkflowFixtures ||
     needsImageSession ||
@@ -429,6 +430,18 @@ async function createQuickVisualWorkflow(options, captureQuickSetup) {
   await options.getByLabel('Cycles').fill('4');
   await options.getByLabel('Focus duration in minutes').fill('25');
   await options.getByLabel('Short Break duration in minutes').fill('5');
+  await options.getByLabel('Focus background image').selectOption({
+    label: 'visual-parity-image.webp',
+  });
+  await options.getByLabel('Focus ambient audio').selectOption({
+    label: 'visual-parity-audio.ogg',
+  });
+  await options.getByLabel('Short Break background image').selectOption({
+    label: 'visual-parity-image.webp',
+  });
+  await options.getByLabel('Short Break ambient audio').selectOption({
+    label: 'visual-parity-audio.ogg',
+  });
   await options.getByLabel('Use Long Break').check();
   await options.getByLabel('Long Break every N cycles').fill('4');
   await options.getByLabel('Long Break duration in minutes').fill('15');

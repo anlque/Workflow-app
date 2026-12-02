@@ -1,4 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type TransitionEventHandler,
+} from 'react';
 
 export type DialogProps = Readonly<{
   open: boolean;
@@ -9,6 +15,8 @@ export type DialogProps = Readonly<{
   surface?: 'glass';
   modal?: boolean;
   presentation?: 'side-sheet';
+  state?: string;
+  onTransitionEnd?: TransitionEventHandler<HTMLDialogElement>;
   onCancel(): void;
 }>;
 
@@ -21,6 +29,8 @@ export function Dialog({
   surface,
   modal = true,
   presentation,
+  state,
+  onTransitionEnd,
   onCancel,
 }: DialogProps) {
   const titleId = useId();
@@ -52,7 +62,9 @@ export function Dialog({
       onCancel();
     };
     document.addEventListener('keydown', cancelOnEscape);
-    return () => document.removeEventListener('keydown', cancelOnEscape);
+    return () => {
+      document.removeEventListener('keydown', cancelOnEscape);
+    };
   }, [modal, onCancel, open]);
 
   if (!open) return null;
@@ -65,6 +77,8 @@ export function Dialog({
       data-surface={surface}
       data-modal={String(modal)}
       data-presentation={presentation}
+      data-state={state}
+      onTransitionEnd={onTransitionEnd}
       aria-labelledby={titleId}
       aria-describedby={describedBy}
       onCancel={(event) => {
