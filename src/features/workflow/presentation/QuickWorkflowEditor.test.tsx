@@ -345,12 +345,15 @@ describe('QuickWorkflowEditor', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
     await user.click(screen.getByRole('button', { name: 'Configure sides' }));
     const drawer = screen.getByRole('dialog', { name: 'Reward sides drawer' });
+    expect(drawer.tagName).toBe('DIV');
+    expect(drawer.parentElement).toBe(document.body);
     expect(drawer).toHaveClass('quick-reward-drawer');
     expect(drawer).toHaveAttribute('data-presentation', 'side-sheet');
     expect(drawer).toHaveAttribute('data-modal', 'false');
-    await waitFor(() => {
-      expect(drawer).toHaveAttribute('data-state', 'open');
-    });
+    expect(drawer).toHaveAttribute('data-state', 'open');
+    expect(
+      screen.getByRole('button', { name: 'Configure sides' }),
+    ).toHaveAttribute('data-state', 'open');
     expect(within(drawer).getByText('2 sides')).toBeVisible();
     expect(within(drawer).getByText('Total chance 100%')).toBeVisible();
     expect(drawer.querySelector('.quick-reward-drawer__footer')).not.toBeNull();
@@ -376,7 +379,98 @@ describe('QuickWorkflowEditor', () => {
     expect(screen.getAllByLabelText(/Reward side \d icon/u)).toHaveLength(2);
   });
 
-  test('keeps the closing side sheet mounted until its transform transition ends', async () => {
+  test('keeps the narrow Reward drawer on the Radix modal presentation', async () => {
+    const hadMatchMedia = typeof window.matchMedia === 'function';
+    if (!hadMatchMedia) {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn(),
+      });
+    }
+    const matchMedia = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query: string) => ({
+        matches: query === '(max-width: 64rem)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(() => true),
+      }));
+    const user = userEvent.setup();
+    try {
+      render(
+        <QuickWorkflowEditor
+          workflowId="quick-narrow-drawer"
+          assets={[]}
+          onSave={() => Promise.resolve()}
+        />,
+      );
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Use Reward Dice' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Configure sides' }));
+      const drawer = screen.getByRole('dialog', {
+        name: 'Reward sides drawer',
+      });
+      expect(drawer.tagName).toBe('DIV');
+      expect(drawer).toHaveAttribute('data-modal', 'true');
+      expect(
+        document.body.querySelector('.quick-reward-drawer__overlay'),
+      ).not.toBeNull();
+    } finally {
+      matchMedia.mockRestore();
+      if (!hadMatchMedia) Reflect.deleteProperty(window, 'matchMedia');
+    }
+  });
+
+  test('keeps desktop outside interaction non-dismissible', async () => {
+    const user = userEvent.setup();
+    render(
+      <QuickWorkflowEditor
+        workflowId="quick-outside-interaction"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
+    await user.click(screen.getByRole('button', { name: 'Configure sides' }));
+    await user.click(screen.getByLabelText('Workflow name'));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Reward sides drawer' }),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Workflow name')).toHaveFocus();
+  });
+
+  test('closes the desktop portal on Escape and restores Configure sides focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <QuickWorkflowEditor
+        workflowId="quick-escape-drawer"
+        assets={[]}
+        onSave={() => Promise.resolve()}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
+    await user.click(screen.getByRole('button', { name: 'Configure sides' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Reward sides drawer' }),
+      ).toBeNull();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Configure sides' }),
+      ).toHaveFocus();
+    });
+  });
+
+  test('closes from the Radix Close action and restores trigger focus', async () => {
     const user = userEvent.setup();
     render(
       <QuickWorkflowEditor
@@ -387,14 +481,17 @@ describe('QuickWorkflowEditor', () => {
     );
     await user.click(screen.getByRole('checkbox', { name: 'Use Reward Dice' }));
     await user.click(screen.getByRole('button', { name: 'Configure sides' }));
-    const drawer = screen.getByRole('dialog', { name: 'Reward sides drawer' });
-
-    await user.click(within(drawer).getByRole('button', { name: 'Cancel' }));
-    expect(drawer).toHaveAttribute('data-state', 'closing');
-    fireEvent.transitionEnd(drawer, { propertyName: 'transform' });
+    await user.click(
+      screen.getByRole('button', { name: 'Close Reward sides drawer' }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Reward sides drawer' }),
+      ).toBeNull();
+    });
     expect(
-      screen.queryByRole('dialog', { name: 'Reward sides drawer' }),
-    ).toBeNull();
+      screen.getByRole('button', { name: 'Configure sides' }),
+    ).toHaveFocus();
   });
 
   test('renormalizes Reward probabilities after adding and removing a side', async () => {
@@ -497,10 +594,6 @@ describe('QuickWorkflowEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Configure sides' }));
     await user.type(screen.getByLabelText('Reward side 1 title'), 'Tea break');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.transitionEnd(
-      screen.getByRole('dialog', { name: 'Reward sides drawer' }),
-      { propertyName: 'transform' },
-    );
     expect(
       screen.getByRole('button', { name: 'Configure sides' }),
     ).toHaveFocus();
@@ -569,9 +662,7 @@ describe('QuickWorkflowEditor', () => {
       'Reward side probabilities must total 100%.',
     );
 
-    fireEvent.transitionEnd(drawer, { propertyName: 'transform' });
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.transitionEnd(drawer, { propertyName: 'transform' });
     await user.click(screen.getByRole('button', { name: 'Save workflow' }));
     const reopened = screen.getByRole('dialog', {
       name: 'Reward sides drawer',

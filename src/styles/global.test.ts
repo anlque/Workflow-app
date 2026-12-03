@@ -706,6 +706,9 @@ describe('visual foundation', () => {
     );
     expect(declarationsFor('.quick-reward-drawer')).toContain('display: flex;');
     expect(declarationsFor('.quick-reward-drawer')).toContain(
+      'position: fixed;',
+    );
+    expect(declarationsFor('.quick-reward-drawer')).toContain(
       'flex-direction: column;',
     );
     expect(
@@ -720,8 +723,27 @@ describe('visual foundation', () => {
     expect(declarationsFor('.quick-reward-drawer')).toContain(
       '--quick-reward-drawer-duration: 280ms;',
     );
-    expect(declarationsFor('.quick-reward-drawer')).toContain(
-      'transition: transform var(--quick-reward-drawer-duration)',
+    expect(
+      declarationsFor(
+        ".quick-reward-drawer[data-modal='false'][data-state='open']",
+      ),
+    ).toContain(
+      'animation: quick-reward-drawer-enter var(--quick-reward-drawer-duration)',
+    );
+    expect(
+      declarationsFor(
+        ".quick-reward-drawer[data-modal='false'][data-state='closed']",
+      ),
+    ).toContain(
+      'animation: quick-reward-drawer-exit var(--quick-reward-drawer-duration)',
+    );
+    expect(stylesheet).toContain('@keyframes quick-reward-drawer-enter');
+    expect(stylesheet).toContain('@keyframes quick-reward-drawer-exit');
+    expect(stylesheet).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.quick-reward-drawer\[data-modal='false'\][\s\S]*?animation: none;/u,
+    );
+    expect(declarationsFor('.quick-reward-drawer__overlay')).toContain(
+      'position: fixed;',
     );
     expect(declarationsFor('.quick-reward-drawer__sides')).toContain(
       'flex: 1 1 auto;',

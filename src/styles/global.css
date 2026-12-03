@@ -1862,6 +1862,7 @@ textarea {
 
 .quick-reward-drawer {
   --quick-reward-drawer-duration: 280ms;
+  position: fixed;
   inset: 0 0 0 auto;
   width: min(30rem, 100vw);
   max-height: 100vh;
@@ -1871,8 +1872,6 @@ textarea {
   display: flex;
   flex-direction: column;
   border-radius: 0;
-  transition: transform var(--quick-reward-drawer-duration)
-    var(--motion-easing-standard);
 }
 
 .quick-reward-drawer[data-modal='false'] {
@@ -1882,13 +1881,41 @@ textarea {
   box-shadow: var(--elevation-dialog);
 }
 
-.quick-reward-drawer[data-state='opening'],
-.quick-reward-drawer[data-state='closing'] {
-  transform: translateX(100%);
+.quick-reward-drawer[data-modal='false'][data-state='open'] {
+  animation: quick-reward-drawer-enter var(--quick-reward-drawer-duration)
+    var(--motion-easing-standard);
 }
 
-.quick-reward-drawer[data-state='open'] {
-  transform: translateX(0);
+.quick-reward-drawer[data-modal='false'][data-state='closed'] {
+  animation: quick-reward-drawer-exit var(--quick-reward-drawer-duration)
+    var(--motion-easing-standard);
+}
+
+@keyframes quick-reward-drawer-enter {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes quick-reward-drawer-exit {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.quick-reward-drawer__overlay {
+  position: fixed;
+  z-index: var(--z-overlay);
+  inset: 0;
+  background: oklch(0.2 0.02 160 / 45%);
 }
 
 .quick-reward-drawer__close {
@@ -1950,8 +1977,8 @@ textarea {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quick-reward-drawer {
-    transition: none;
+  .quick-reward-drawer[data-modal='false'] {
+    animation: none;
   }
 }
 

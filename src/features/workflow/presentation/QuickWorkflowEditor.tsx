@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import * as RadixDialog from '@radix-ui/react-dialog';
 
 import { assetRoleKey, type Asset, type AssetId } from '@/features/assets';
 import {
@@ -76,10 +77,7 @@ export function QuickWorkflowEditor({
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [drawerState, setDrawerState] = useState<
-    'closed' | 'opening' | 'open' | 'closing'
-  >('closed');
-  const drawerOpen = drawerState !== 'closed';
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerModal, setDrawerModal] = useState(readDrawerModal);
   const [saved, setSaved] = useState(false);
   const [conversionOpen, setConversionOpen] = useState(false);
@@ -88,12 +86,8 @@ export function QuickWorkflowEditor({
   const [conversionCommitted, setConversionCommitted] = useState(false);
   const [conversionError, setConversionError] = useState<string | null>(null);
   const saveStatusTimer = useRef<number | undefined>(undefined);
-  const configureSidesButton = useRef<HTMLButtonElement>(null);
-  const restoreDrawerFocus = useRef(false);
   const rewardInputs = useRef(new Map<string, HTMLInputElement>());
-  const [pendingRewardFocusKey, setPendingRewardFocusKey] = useState<
-    string | null
-  >(null);
+  const pendingRewardFocus = useRef<string | null>(null);
   const rhythm = createQuickRhythmPresentation({
     cycleCount: editor.draft.cycleCount,
     focusDurationMinutes: editor.draft.focus.durationMinutes,
@@ -138,18 +132,6 @@ export function QuickWorkflowEditor({
     clearSavedStatus();
   }, [editor.draft]);
 
-  useEffect(() => {
-    if (!drawerOpen || pendingRewardFocusKey === null) return;
-    rewardInputs.current.get(pendingRewardFocusKey)?.focus();
-    setPendingRewardFocusKey(null);
-  }, [drawerOpen, pendingRewardFocusKey]);
-
-  useEffect(() => {
-    if (drawerState !== 'closed' || !restoreDrawerFocus.current) return;
-    restoreDrawerFocus.current = false;
-    configureSidesButton.current?.focus();
-  }, [drawerState]);
-
   useEffect(
     () => () => {
       if (saveStatusTimer.current !== undefined) {
@@ -169,27 +151,11 @@ export function QuickWorkflowEditor({
   }
 
   function openRewardDrawer(): void {
-    setDrawerState('opening');
-    window.requestAnimationFrame(() => {
-      setDrawerState((current) => (current === 'opening' ? 'open' : current));
-    });
-  }
-
-  function finishClosingRewardDrawer(): void {
-    restoreDrawerFocus.current = true;
-    setDrawerState('closed');
+    setDrawerOpen(true);
   }
 
   function closeRewardDrawer(): void {
-    const matchMedia = Reflect.get(window, 'matchMedia') as
-      typeof window.matchMedia | undefined;
-    const reducedMotion =
-      matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    if (drawerModal || reducedMotion) {
-      finishClosingRewardDrawer();
-      return;
-    }
-    setDrawerState('closing');
+    setDrawerOpen(false);
   }
 
   function updatePhase(phase: PhaseKey, patch: Partial<QuickEnvironmentDraft>) {
@@ -399,7 +365,7 @@ export function QuickWorkflowEditor({
     }));
     const focusKey = firstRewardErrorFocusKey(rewardErrors);
     if (focusKey !== null) {
-      setPendingRewardFocusKey(focusKey);
+      rewardInputs.current.get(focusKey)?.focus();
       return;
     }
     closeRewardDrawer();
@@ -411,8 +377,11 @@ export function QuickWorkflowEditor({
       setErrors(result.errors);
       const rewardErrorKey = firstRewardErrorFocusKey(result.errors);
       if (rewardErrorKey !== null) {
-        setPendingRewardFocusKey(rewardErrorKey);
-        openRewardDrawer();
+        if (drawerOpen) rewardInputs.current.get(rewardErrorKey)?.focus();
+        else {
+          pendingRewardFocus.current = rewardErrorKey;
+          openRewardDrawer();
+        }
       }
       return;
     }
@@ -469,597 +438,612 @@ export function QuickWorkflowEditor({
   }
 
   return (
-    <form
-      id={formId}
-      className="quick-setup"
-      data-reward-drawer-open={drawerOpen ? 'true' : 'false'}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
+    <RadixDialog.Root
+      open={drawerOpen}
+      modal={drawerModal}
+      onOpenChange={setDrawerOpen}
     >
-      <WorkflowEditorChromeActions>
-        <Button
-          form={formId}
-          variant="primary"
-          type="submit"
-          pending={saving}
-          pendingLabel="Saving…"
-        >
-          Save workflow
-        </Button>
-      </WorkflowEditorChromeActions>
-      <WorkflowEditorChromeStatus>
-        {saved ? (
-          <span className="editor-header__save-status" role="status">
-            Workflow saved
-          </span>
-        ) : null}
-      </WorkflowEditorChromeStatus>
-      <WorkflowEditorChromeModeAction>
-        <WorkflowModeSwitcher
-          mode="quick"
-          onSelectDetailed={() => {
-            if (workflow === undefined) {
-              const result = validateQuickWorkflowDraft(editor.draft);
-              if (!result.valid) {
-                setErrors(result.errors);
-                return;
-              }
-              setConversionError(null);
-              setConversionOpen(true);
-            } else if (onConvert !== undefined) {
-              setConversionError(null);
-              setKeepQuickCopy(false);
-              setConversionOpen(true);
-            }
-          }}
-        />
-      </WorkflowEditorChromeModeAction>
-      {Object.keys(errors).length === 0 ? null : (
-        <p className="feedback feedback--error" role="alert">
-          Review the highlighted fields before saving.
-        </p>
-      )}
-      {saveError === null ? null : (
-        <p className="feedback feedback--error" role="alert">
-          {saveError}
-        </p>
-      )}
-      <WorkflowEditorChromeIdentity>
-        <div className="workflow-editor-chrome__identity quick-setup__identity">
-          <Field label="Workflow name" error={errors['name']}>
-            <input
-              form={formId}
-              placeholder="Enter workflow name"
-              value={editor.draft.name}
-              onFocus={(event) => {
-                if (event.currentTarget.value === 'Untitled workflow') {
-                  event.currentTarget.select();
+      <form
+        id={formId}
+        className="quick-setup"
+        data-reward-drawer-open={drawerOpen ? 'true' : 'false'}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <WorkflowEditorChromeActions>
+          <Button
+            form={formId}
+            variant="primary"
+            type="submit"
+            pending={saving}
+            pendingLabel="Saving…"
+          >
+            Save workflow
+          </Button>
+        </WorkflowEditorChromeActions>
+        <WorkflowEditorChromeStatus>
+          {saved ? (
+            <span className="editor-header__save-status" role="status">
+              Workflow saved
+            </span>
+          ) : null}
+        </WorkflowEditorChromeStatus>
+        <WorkflowEditorChromeModeAction>
+          <WorkflowModeSwitcher
+            mode="quick"
+            onSelectDetailed={() => {
+              if (workflow === undefined) {
+                const result = validateQuickWorkflowDraft(editor.draft);
+                if (!result.valid) {
+                  setErrors(result.errors);
+                  return;
                 }
-              }}
-              onChange={(event) => {
-                editor.setName(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }}
-            />
-          </Field>
-        </div>
-      </WorkflowEditorChromeIdentity>
-
-      <section
-        className="quick-setup__recipe"
-        aria-labelledby="quick-recipe-title"
-      >
-        <div className="quick-setup__recipe-heading">
-          <h3 id="quick-recipe-title">Session recipe</h3>
-          <p>Define the rhythm generated from this Quick setup.</p>
-        </div>
-        <div className="quick-setup__recipe-step quick-setup__recipe-step--focus">
-          {durationField('focus', 'Focus')}
-        </div>
-        <span className="quick-setup__recipe-operator" aria-hidden="true">
-          +
-        </span>
-        <div className="quick-setup__recipe-step quick-setup__recipe-step--break">
-          {durationField('shortBreak', 'Short Break')}
-        </div>
-        <span className="quick-setup__recipe-operator" aria-hidden="true">
-          ×
-        </span>
-        <div className="quick-setup__recipe-step quick-setup__recipe-step--cycles">
-          <Field label="Cycles" error={errors['cycleCount']}>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={editor.draft.cycleCount}
-              onChange={(event) => {
-                editor.setCycleCount(event.target.value);
-              }}
-            />
-          </Field>
-        </div>
-      </section>
-
-      <div className="quick-setup__asset-cards">
-        <section
-          className="quick-setup__section quick-setup__section--focus quick-setup__asset-card quick-setup__asset-card--focus"
-          aria-labelledby="quick-focus-title"
-          aria-label="Focus assets"
-        >
-          <h3 id="quick-focus-title">Focus assets</h3>
-          {phaseFields('focus', 'Focus')}
-        </section>
-        <section
-          className="quick-setup__section quick-setup__section--break quick-setup__asset-card quick-setup__asset-card--break"
-          aria-labelledby="quick-short-break-title"
-          aria-label="Short Break assets"
-        >
-          <h3 id="quick-short-break-title">Short Break assets</h3>
-          {phaseFields('shortBreak', 'Short Break')}
-        </section>
-      </div>
-      <section
-        className="quick-setup__section quick-setup__optional-section"
-        aria-labelledby="quick-long-break-title"
-        aria-label="Long Break settings"
-      >
-        <div className="quick-setup__optional-header">
-          <div>
-            <h3 id="quick-long-break-title">Long Break</h3>
-            <p>Replace the Short Break after a selected number of cycles.</p>
-          </div>
-          <Switch
-            label="Use Long Break"
-            checked={editor.draft.longBreak.enabled}
-            onChange={(enabled) => {
-              editor.setDraft((current) => ({
-                ...current,
-                longBreak: { ...current.longBreak, enabled },
-              }));
+                setConversionError(null);
+                setConversionOpen(true);
+              } else if (onConvert !== undefined) {
+                setConversionError(null);
+                setKeepQuickCopy(false);
+                setConversionOpen(true);
+              }
             }}
           />
-        </div>
-        {editor.draft.longBreak.enabled ? (
-          <div className="quick-setup__optional-controls">
-            <Field
-              label="Long Break every N cycles"
-              error={errors['longBreak:frequency']}
-            >
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={editor.draft.longBreak.frequency}
-                onChange={(event) => {
-                  editor.setDraft((current) => ({
-                    ...current,
-                    longBreak: {
-                      ...current.longBreak,
-                      frequency: event.target.value,
-                    },
-                  }));
-                }}
-              />
-            </Field>
-            {durationField('longBreak', 'Long Break')}
-            <details className="quick-setup__advanced-assets">
-              <summary>Long Break assets</summary>
-              {phaseFields('longBreak', 'Long Break')}
-            </details>
-          </div>
-        ) : null}
-      </section>
-
-      <section
-        className="quick-setup__section quick-setup__optional-section"
-        aria-labelledby="quick-reward-title"
-        aria-label="Reward Dice settings"
-      >
-        <div className="quick-setup__optional-header">
-          <div>
-            <h3 id="quick-reward-title">Reward Dice</h3>
-            <p>Show a Reward after a selected number of completed cycles.</p>
-          </div>
-          <Switch
-            label="Use Reward Dice"
-            checked={editor.draft.rewardDice.enabled}
-            onChange={(enabled) => {
-              editor.setDraft((current) => ({
-                ...current,
-                rewardDice: { ...current.rewardDice, enabled },
-              }));
-            }}
-          />
-        </div>
-        {editor.draft.rewardDice.enabled ? (
-          <div className="quick-setup__reward-controls">
-            <Field
-              label="Reward every N cycles"
-              error={errors['reward:frequency']}
-            >
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={editor.draft.rewardDice.frequency}
-                onChange={(event) => {
-                  editor.setDraft((current) => ({
-                    ...current,
-                    rewardDice: {
-                      ...current.rewardDice,
-                      frequency: event.target.value,
-                    },
-                  }));
-                }}
-              />
-            </Field>
-            <Button
-              buttonRef={configureSidesButton}
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                openRewardDrawer();
-              }}
-            >
-              Configure sides
-            </Button>
-            {errors['reward:sides'] === undefined ? null : (
-              <p className="field__error">{errors['reward:sides']}</p>
-            )}
-          </div>
-        ) : null}
-      </section>
-
-      <section
-        className="quick-setup__rhythm"
-        aria-labelledby="quick-rhythm-title"
-      >
-        <h3 id="quick-rhythm-title">Generated rhythm preview</h3>
-        <p>The sequence updates automatically with the settings above.</p>
-        {rhythm === null ? (
-          <p role="status">Complete the cadence settings to preview it.</p>
-        ) : (
-          <ol
-            className="quick-setup__rhythm-track"
-            aria-label="Generated rhythm"
-          >
-            {rhythm.groups.map((group) => (
-              <li
-                className="quick-setup__rhythm-cycle"
-                key={group.breakType}
-                aria-label={`${String(group.count)} cycles: Focus, ${group.focusDurationMinutes} minutes; ${group.breakType}, ${group.breakDurationMinutes} minutes`}
-              >
-                <strong>{group.count} cycles</strong>
-                <span className="quick-setup__rhythm-phase quick-setup__rhythm-phase--focus">
-                  Focus · {group.focusDurationMinutes} min
-                </span>
-                <span aria-hidden="true">→</span>
-                <span
-                  className={`quick-setup__rhythm-phase ${
-                    group.breakType === 'Long break'
-                      ? 'quick-setup__rhythm-phase--long-break'
-                      : 'quick-setup__rhythm-phase--break'
-                  }`}
-                >
-                  {group.breakType} · {group.breakDurationMinutes} min
-                </span>
-              </li>
-            ))}
-            {rhythm.rewardCycles.length === 0 ? null : (
-              <li className="quick-setup__rhythm-reward">
-                Reward after cycles {rhythm.rewardCycles.join(', ')}
-              </li>
-            )}
-          </ol>
-        )}
-      </section>
-
-      <aside className="quick-setup__guidance">
-        <Icon name="info" size={20} />
-        <p>
-          The sequence updates automatically when you change these settings.
-          Need more control? Individual Phases and advanced Reward settings are
-          available after conversion to <strong>Detailed setup</strong>.
-          Conversion cannot be reversed.
-        </p>
-      </aside>
-
-      <Dialog
-        open={drawerOpen}
-        className="quick-reward-drawer"
-        modal={drawerModal}
-        presentation="side-sheet"
-        title="Reward sides drawer"
-        state={drawerState}
-        onTransitionEnd={(event) => {
-          if (
-            drawerState === 'closing' &&
-            event.propertyName === 'transform' &&
-            event.currentTarget === event.target
-          ) {
-            finishClosingRewardDrawer();
-          }
-        }}
-        onCancel={() => {
-          closeRewardDrawer();
-        }}
-      >
-        <Button
-          type="button"
-          variant="quiet"
-          iconOnly
-          className="quick-reward-drawer__close"
-          aria-label="Close Reward sides drawer"
-          onClick={closeRewardDrawer}
-        >
-          <Icon name="close" size={18} />
-        </Button>
-        <p className="quick-reward-drawer__description">
-          Choose what can appear after a completed cycle.
-        </p>
-        <div
-          className="quick-reward-drawer__summary"
-          aria-describedby={
-            errors['reward:probabilityTotal'] === undefined
-              ? undefined
-              : probabilityTotalErrorId
-          }
-        >
-          <strong>{String(editor.draft.rewardDice.sides.length)} sides</strong>
-          {!rewardProbabilitiesValid ||
-          rewardWeightPresentation.summary === null ? null : (
-            <span>{rewardWeightPresentation.summary}</span>
-          )}
-        </div>
-        {errors['reward:probabilityTotal'] === undefined ? null : (
-          <p
-            className="field__error quick-reward-drawer__probability-error"
-            id={probabilityTotalErrorId}
-            role="alert"
-          >
-            {errors['reward:probabilityTotal']}
+        </WorkflowEditorChromeModeAction>
+        {Object.keys(errors).length === 0 ? null : (
+          <p className="feedback feedback--error" role="alert">
+            Review the highlighted fields before saving.
           </p>
         )}
-        <div className="quick-reward-drawer__sides quick-reward-drawer__sides--scrollable">
-          {editor.draft.rewardDice.sides.map((side, index) => (
-            <fieldset className="quick-reward-side" key={side.key}>
-              <legend>Reward side {String(index + 1)}</legend>
+        {saveError === null ? null : (
+          <p className="feedback feedback--error" role="alert">
+            {saveError}
+          </p>
+        )}
+        <WorkflowEditorChromeIdentity>
+          <div className="workflow-editor-chrome__identity quick-setup__identity">
+            <Field label="Workflow name" error={errors['name']}>
+              <input
+                form={formId}
+                placeholder="Enter workflow name"
+                value={editor.draft.name}
+                onFocus={(event) => {
+                  if (event.currentTarget.value === 'Untitled workflow') {
+                    event.currentTarget.select();
+                  }
+                }}
+                onChange={(event) => {
+                  editor.setName(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return;
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }}
+              />
+            </Field>
+          </div>
+        </WorkflowEditorChromeIdentity>
+
+        <section
+          className="quick-setup__recipe"
+          aria-labelledby="quick-recipe-title"
+        >
+          <div className="quick-setup__recipe-heading">
+            <h3 id="quick-recipe-title">Session recipe</h3>
+            <p>Define the rhythm generated from this Quick setup.</p>
+          </div>
+          <div className="quick-setup__recipe-step quick-setup__recipe-step--focus">
+            {durationField('focus', 'Focus')}
+          </div>
+          <span className="quick-setup__recipe-operator" aria-hidden="true">
+            +
+          </span>
+          <div className="quick-setup__recipe-step quick-setup__recipe-step--break">
+            {durationField('shortBreak', 'Short Break')}
+          </div>
+          <span className="quick-setup__recipe-operator" aria-hidden="true">
+            ×
+          </span>
+          <div className="quick-setup__recipe-step quick-setup__recipe-step--cycles">
+            <Field label="Cycles" error={errors['cycleCount']}>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={editor.draft.cycleCount}
+                onChange={(event) => {
+                  editor.setCycleCount(event.target.value);
+                }}
+              />
+            </Field>
+          </div>
+        </section>
+
+        <div className="quick-setup__asset-cards">
+          <section
+            className="quick-setup__section quick-setup__section--focus quick-setup__asset-card quick-setup__asset-card--focus"
+            aria-labelledby="quick-focus-title"
+            aria-label="Focus assets"
+          >
+            <h3 id="quick-focus-title">Focus assets</h3>
+            {phaseFields('focus', 'Focus')}
+          </section>
+          <section
+            className="quick-setup__section quick-setup__section--break quick-setup__asset-card quick-setup__asset-card--break"
+            aria-labelledby="quick-short-break-title"
+            aria-label="Short Break assets"
+          >
+            <h3 id="quick-short-break-title">Short Break assets</h3>
+            {phaseFields('shortBreak', 'Short Break')}
+          </section>
+        </div>
+        <section
+          className="quick-setup__section quick-setup__optional-section"
+          aria-labelledby="quick-long-break-title"
+          aria-label="Long Break settings"
+        >
+          <div className="quick-setup__optional-header">
+            <div>
+              <h3 id="quick-long-break-title">Long Break</h3>
+              <p>Replace the Short Break after a selected number of cycles.</p>
+            </div>
+            <Switch
+              label="Use Long Break"
+              checked={editor.draft.longBreak.enabled}
+              onChange={(enabled) => {
+                editor.setDraft((current) => ({
+                  ...current,
+                  longBreak: { ...current.longBreak, enabled },
+                }));
+              }}
+            />
+          </div>
+          {editor.draft.longBreak.enabled ? (
+            <div className="quick-setup__optional-controls">
               <Field
-                className="quick-reward-side__icon-field"
-                label={`Reward side ${String(index + 1)} icon`}
-                error={errors[`reward:${side.key}:icon`]}
+                label="Long Break every N cycles"
+                error={errors['longBreak:frequency']}
               >
                 <input
-                  ref={(element) => {
-                    const key = `reward:${side.key}:icon`;
-                    if (element === null) rewardInputs.current.delete(key);
-                    else rewardInputs.current.set(key, element);
-                  }}
-                  value={side.icon}
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={editor.draft.longBreak.frequency}
                   onChange={(event) => {
                     editor.setDraft((current) => ({
                       ...current,
-                      rewardDice: {
-                        ...current.rewardDice,
-                        sides: current.rewardDice.sides.map((value) =>
-                          value.key === side.key
-                            ? { ...value, icon: event.target.value }
-                            : value,
-                        ),
+                      longBreak: {
+                        ...current.longBreak,
+                        frequency: event.target.value,
                       },
                     }));
                   }}
                 />
               </Field>
+              {durationField('longBreak', 'Long Break')}
+              <details className="quick-setup__advanced-assets">
+                <summary>Long Break assets</summary>
+                {phaseFields('longBreak', 'Long Break')}
+              </details>
+            </div>
+          ) : null}
+        </section>
+
+        <section
+          className="quick-setup__section quick-setup__optional-section"
+          aria-labelledby="quick-reward-title"
+          aria-label="Reward Dice settings"
+        >
+          <div className="quick-setup__optional-header">
+            <div>
+              <h3 id="quick-reward-title">Reward Dice</h3>
+              <p>Show a Reward after a selected number of completed cycles.</p>
+            </div>
+            <Switch
+              label="Use Reward Dice"
+              checked={editor.draft.rewardDice.enabled}
+              onChange={(enabled) => {
+                editor.setDraft((current) => ({
+                  ...current,
+                  rewardDice: { ...current.rewardDice, enabled },
+                }));
+              }}
+            />
+          </div>
+          {editor.draft.rewardDice.enabled ? (
+            <div className="quick-setup__reward-controls">
               <Field
-                className="quick-reward-side__title-field"
-                label={`Reward side ${String(index + 1)} title`}
-                error={errors[`reward:${side.key}:title`]}
+                label="Reward every N cycles"
+                error={errors['reward:frequency']}
               >
                 <input
-                  ref={(element) => {
-                    const key = `reward:${side.key}:title`;
-                    if (element === null) rewardInputs.current.delete(key);
-                    else rewardInputs.current.set(key, element);
-                  }}
-                  value={side.title}
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={editor.draft.rewardDice.frequency}
                   onChange={(event) => {
                     editor.setDraft((current) => ({
                       ...current,
                       rewardDice: {
                         ...current.rewardDice,
-                        sides: current.rewardDice.sides.map((value) =>
-                          value.key === side.key
-                            ? { ...value, title: event.target.value }
-                            : value,
-                        ),
+                        frequency: event.target.value,
                       },
                     }));
                   }}
                 />
               </Field>
-              <div className="quick-reward-side__weight-field">
-                <Field
-                  label={`Reward side ${String(index + 1)} probability`}
-                  error={errors[`reward:${side.key}:weight`]}
+              <RadixDialog.Trigger asChild>
+                <Button type="button" variant="secondary">
+                  Configure sides
+                </Button>
+              </RadixDialog.Trigger>
+              {errors['reward:sides'] === undefined ? null : (
+                <p className="field__error">{errors['reward:sides']}</p>
+              )}
+            </div>
+          ) : null}
+        </section>
+
+        <section
+          className="quick-setup__rhythm"
+          aria-labelledby="quick-rhythm-title"
+        >
+          <h3 id="quick-rhythm-title">Generated rhythm preview</h3>
+          <p>The sequence updates automatically with the settings above.</p>
+          {rhythm === null ? (
+            <p role="status">Complete the cadence settings to preview it.</p>
+          ) : (
+            <ol
+              className="quick-setup__rhythm-track"
+              aria-label="Generated rhythm"
+            >
+              {rhythm.groups.map((group) => (
+                <li
+                  className="quick-setup__rhythm-cycle"
+                  key={group.breakType}
+                  aria-label={`${String(group.count)} cycles: Focus, ${group.focusDurationMinutes} minutes; ${group.breakType}, ${group.breakDurationMinutes} minutes`}
                 >
-                  <input
-                    ref={(element) => {
-                      const key = `reward:${side.key}:weight`;
-                      if (element === null) rewardInputs.current.delete(key);
-                      else rewardInputs.current.set(key, element);
-                    }}
-                    type="number"
-                    min={0.1}
-                    max={100}
-                    step={0.1}
-                    value={side.weight}
-                    onChange={(event) => {
-                      editor.setDraft((current) => ({
-                        ...current,
-                        rewardDice: {
-                          ...current.rewardDice,
-                          sides: current.rewardDice.sides.map((value) =>
-                            value.key === side.key
-                              ? { ...value, weight: event.target.value }
-                              : value,
-                          ),
-                        },
-                      }));
-                    }}
-                  />
-                </Field>
-                <span className="quick-reward-side__suffix" aria-hidden="true">
-                  %
-                </span>
-              </div>
+                  <strong>{group.count} cycles</strong>
+                  <span className="quick-setup__rhythm-phase quick-setup__rhythm-phase--focus">
+                    Focus · {group.focusDurationMinutes} min
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span
+                    className={`quick-setup__rhythm-phase ${
+                      group.breakType === 'Long break'
+                        ? 'quick-setup__rhythm-phase--long-break'
+                        : 'quick-setup__rhythm-phase--break'
+                    }`}
+                  >
+                    {group.breakType} · {group.breakDurationMinutes} min
+                  </span>
+                </li>
+              ))}
+              {rhythm.rewardCycles.length === 0 ? null : (
+                <li className="quick-setup__rhythm-reward">
+                  Reward after cycles {rhythm.rewardCycles.join(', ')}
+                </li>
+              )}
+            </ol>
+          )}
+        </section>
+
+        <aside className="quick-setup__guidance">
+          <Icon name="info" size={20} />
+          <p>
+            The sequence updates automatically when you change these settings.
+            Need more control? Individual Phases and advanced Reward settings
+            are available after conversion to <strong>Detailed setup</strong>.
+            Conversion cannot be reversed.
+          </p>
+        </aside>
+
+        <RadixDialog.Portal>
+          {drawerModal ? (
+            <RadixDialog.Overlay className="quick-reward-drawer__overlay" />
+          ) : null}
+          <RadixDialog.Content
+            className="dialog quick-reward-drawer"
+            data-position="viewport-center"
+            data-modal={String(drawerModal)}
+            data-presentation="side-sheet"
+            onPointerDownOutside={(event) => {
+              event.preventDefault();
+            }}
+            onFocusOutside={(event) => {
+              event.preventDefault();
+            }}
+            onOpenAutoFocus={(event) => {
+              const focusKey = pendingRewardFocus.current;
+              if (focusKey === null) return;
+              event.preventDefault();
+              rewardInputs.current.get(focusKey)?.focus();
+              pendingRewardFocus.current = null;
+            }}
+          >
+            <RadixDialog.Title className="dialog__title">
+              Reward sides drawer
+            </RadixDialog.Title>
+            <RadixDialog.Close asChild>
               <Button
                 type="button"
                 variant="quiet"
                 iconOnly
-                disabled={editor.draft.rewardDice.sides.length <= 2}
-                aria-label={`Remove Reward side ${String(index + 1)}`}
+                className="quick-reward-drawer__close"
+                aria-label="Close Reward sides drawer"
+              >
+                <Icon name="close" size={18} />
+              </Button>
+            </RadixDialog.Close>
+            <RadixDialog.Description className="quick-reward-drawer__description">
+              Choose what can appear after a completed cycle.
+            </RadixDialog.Description>
+            <div
+              className="quick-reward-drawer__summary"
+              aria-describedby={
+                errors['reward:probabilityTotal'] === undefined
+                  ? undefined
+                  : probabilityTotalErrorId
+              }
+            >
+              <strong>
+                {String(editor.draft.rewardDice.sides.length)} sides
+              </strong>
+              {!rewardProbabilitiesValid ||
+              rewardWeightPresentation.summary === null ? null : (
+                <span>{rewardWeightPresentation.summary}</span>
+              )}
+            </div>
+            {errors['reward:probabilityTotal'] === undefined ? null : (
+              <p
+                className="field__error quick-reward-drawer__probability-error"
+                id={probabilityTotalErrorId}
+                role="alert"
+              >
+                {errors['reward:probabilityTotal']}
+              </p>
+            )}
+            <div className="quick-reward-drawer__sides quick-reward-drawer__sides--scrollable">
+              {editor.draft.rewardDice.sides.map((side, index) => (
+                <fieldset className="quick-reward-side" key={side.key}>
+                  <legend>Reward side {String(index + 1)}</legend>
+                  <Field
+                    className="quick-reward-side__icon-field"
+                    label={`Reward side ${String(index + 1)} icon`}
+                    error={errors[`reward:${side.key}:icon`]}
+                  >
+                    <input
+                      ref={(element) => {
+                        const key = `reward:${side.key}:icon`;
+                        if (element === null) rewardInputs.current.delete(key);
+                        else rewardInputs.current.set(key, element);
+                      }}
+                      value={side.icon}
+                      onChange={(event) => {
+                        editor.setDraft((current) => ({
+                          ...current,
+                          rewardDice: {
+                            ...current.rewardDice,
+                            sides: current.rewardDice.sides.map((value) =>
+                              value.key === side.key
+                                ? { ...value, icon: event.target.value }
+                                : value,
+                            ),
+                          },
+                        }));
+                      }}
+                    />
+                  </Field>
+                  <Field
+                    className="quick-reward-side__title-field"
+                    label={`Reward side ${String(index + 1)} title`}
+                    error={errors[`reward:${side.key}:title`]}
+                  >
+                    <input
+                      ref={(element) => {
+                        const key = `reward:${side.key}:title`;
+                        if (element === null) rewardInputs.current.delete(key);
+                        else rewardInputs.current.set(key, element);
+                      }}
+                      value={side.title}
+                      onChange={(event) => {
+                        editor.setDraft((current) => ({
+                          ...current,
+                          rewardDice: {
+                            ...current.rewardDice,
+                            sides: current.rewardDice.sides.map((value) =>
+                              value.key === side.key
+                                ? { ...value, title: event.target.value }
+                                : value,
+                            ),
+                          },
+                        }));
+                      }}
+                    />
+                  </Field>
+                  <div className="quick-reward-side__weight-field">
+                    <Field
+                      label={`Reward side ${String(index + 1)} probability`}
+                      error={errors[`reward:${side.key}:weight`]}
+                    >
+                      <input
+                        ref={(element) => {
+                          const key = `reward:${side.key}:weight`;
+                          if (element === null)
+                            rewardInputs.current.delete(key);
+                          else rewardInputs.current.set(key, element);
+                        }}
+                        type="number"
+                        min={0.1}
+                        max={100}
+                        step={0.1}
+                        value={side.weight}
+                        onChange={(event) => {
+                          editor.setDraft((current) => ({
+                            ...current,
+                            rewardDice: {
+                              ...current.rewardDice,
+                              sides: current.rewardDice.sides.map((value) =>
+                                value.key === side.key
+                                  ? { ...value, weight: event.target.value }
+                                  : value,
+                              ),
+                            },
+                          }));
+                        }}
+                      />
+                    </Field>
+                    <span
+                      className="quick-reward-side__suffix"
+                      aria-hidden="true"
+                    >
+                      %
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    iconOnly
+                    disabled={editor.draft.rewardDice.sides.length <= 2}
+                    aria-label={`Remove Reward side ${String(index + 1)}`}
+                    onClick={() => {
+                      editor.setDraft((current) => ({
+                        ...current,
+                        rewardDice: {
+                          ...current.rewardDice,
+                          sides: (() => {
+                            const remaining = current.rewardDice.sides.filter(
+                              (value) => value.key !== side.key,
+                            );
+                            const weights = normalizeRewardWeights(
+                              remaining.map(({ weight }) => weight),
+                            );
+                            return remaining.map((value, currentIndex) => ({
+                              ...value,
+                              weight: weights[currentIndex] ?? value.weight,
+                            }));
+                          })(),
+                        },
+                      }));
+                    }}
+                  >
+                    <Icon name="trash" size={18} />
+                  </Button>
+                </fieldset>
+              ))}
+              <Button
+                type="button"
+                variant="secondary"
                 onClick={() => {
                   editor.setDraft((current) => ({
                     ...current,
                     rewardDice: {
                       ...current.rewardDice,
                       sides: (() => {
-                        const remaining = current.rewardDice.sides.filter(
-                          (value) => value.key !== side.key,
-                        );
+                        const next = [
+                          ...current.rewardDice.sides,
+                          {
+                            key: crypto.randomUUID(),
+                            icon: '',
+                            title: '',
+                            weight: '1',
+                          },
+                        ];
                         const weights = normalizeRewardWeights(
-                          remaining.map(({ weight }) => weight),
+                          next.map(({ weight }) => weight),
                         );
-                        return remaining.map((value, currentIndex) => ({
+                        return next.map((value, index) => ({
                           ...value,
-                          weight: weights[currentIndex] ?? value.weight,
+                          weight: weights[index] ?? value.weight,
                         }));
                       })(),
                     },
                   }));
                 }}
               >
-                <Icon name="trash" size={18} />
+                Add side
               </Button>
-            </fieldset>
-          ))}
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              editor.setDraft((current) => ({
-                ...current,
-                rewardDice: {
-                  ...current.rewardDice,
-                  sides: (() => {
-                    const next = [
-                      ...current.rewardDice.sides,
-                      {
-                        key: crypto.randomUUID(),
-                        icon: '',
-                        title: '',
-                        weight: '1',
-                      },
-                    ];
-                    const weights = normalizeRewardWeights(
-                      next.map(({ weight }) => weight),
-                    );
-                    return next.map((value, index) => ({
-                      ...value,
-                      weight: weights[index] ?? value.weight,
-                    }));
-                  })(),
-                },
-              }));
-            }}
-          >
-            Add side
-          </Button>
-        </div>
-        <div className="dialog__actions quick-reward-drawer__footer">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              closeRewardDrawer();
-            }}
-          >
-            Cancel
-          </Button>
-          <Button type="button" variant="primary" onClick={applyRewardChanges}>
-            Apply changes
-          </Button>
-        </div>
-      </Dialog>
-      <Dialog
-        open={conversionOpen}
-        title="Convert to Detailed setup?"
-        describedBy="quick-conversion-warning"
-        onCancel={() => {
-          if (!converting && !conversionCommitted) setConversionOpen(false);
-        }}
-      >
-        <p id="quick-conversion-warning">
-          This Workflow cannot be converted back to Quick Setup. Its current
-          Phases, Environments and Reward behavior will be preserved.
-        </p>
-        {workflow === undefined || conversionCommitted ? null : (
-          <label className="check-control">
-            <input
-              type="checkbox"
-              checked={keepQuickCopy}
-              onChange={(event) => {
-                setKeepQuickCopy(event.target.checked);
-              }}
-            />
-            Keep a Quick copy
-          </label>
-        )}
-        {conversionError === null ? null : (
-          <p className="feedback feedback--error" role="alert">
-            {conversionError}
+            </div>
+            <div className="dialog__actions quick-reward-drawer__footer">
+              <RadixDialog.Close asChild>
+                <Button type="button" variant="secondary">
+                  Cancel
+                </Button>
+              </RadixDialog.Close>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={applyRewardChanges}
+              >
+                Apply changes
+              </Button>
+            </div>
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+        <Dialog
+          open={conversionOpen}
+          title="Convert to Detailed setup?"
+          describedBy="quick-conversion-warning"
+          onCancel={() => {
+            if (!converting && !conversionCommitted) setConversionOpen(false);
+          }}
+        >
+          <p id="quick-conversion-warning">
+            This Workflow cannot be converted back to Quick Setup. Its current
+            Phases, Environments and Reward behavior will be preserved.
           </p>
-        )}
-        <div className="dialog__actions">
-          {conversionCommitted ? null : (
+          {workflow === undefined || conversionCommitted ? null : (
+            <label className="check-control">
+              <input
+                type="checkbox"
+                checked={keepQuickCopy}
+                onChange={(event) => {
+                  setKeepQuickCopy(event.target.checked);
+                }}
+              />
+              Keep a Quick copy
+            </label>
+          )}
+          {conversionError === null ? null : (
+            <p className="feedback feedback--error" role="alert">
+              {conversionError}
+            </p>
+          )}
+          <div className="dialog__actions">
+            {conversionCommitted ? null : (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={converting}
+                onClick={() => {
+                  setConversionOpen(false);
+                }}
+              >
+                Cancel
+              </Button>
+            )}
             <Button
               type="button"
-              variant="secondary"
-              disabled={converting}
+              variant="primary"
+              pending={converting}
+              pendingLabel={
+                conversionCommitted ? 'Synchronizing…' : 'Converting…'
+              }
               onClick={() => {
-                setConversionOpen(false);
+                void convert();
               }}
             >
-              Cancel
+              {conversionCommitted
+                ? 'Retry sync'
+                : workflow !== undefined && editor.dirty
+                  ? 'Save and convert'
+                  : 'Convert'}
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="primary"
-            pending={converting}
-            pendingLabel={
-              conversionCommitted ? 'Synchronizing…' : 'Converting…'
-            }
-            onClick={() => {
-              void convert();
-            }}
-          >
-            {conversionCommitted
-              ? 'Retry sync'
-              : workflow !== undefined && editor.dirty
-                ? 'Save and convert'
-                : 'Convert'}
-          </Button>
-        </div>
-      </Dialog>
-    </form>
+          </div>
+        </Dialog>
+      </form>
+    </RadixDialog.Root>
   );
 }

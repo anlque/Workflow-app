@@ -300,14 +300,81 @@ test('keeps the Quick recipe readable beside the desktop Reward side sheet', asy
     name: 'Cycles',
     exact: true,
   });
+  const editor = options.locator('.workflow-workspace__editor');
+  const configureSides = options.getByRole('button', {
+    name: 'Configure sides',
+  });
+  await configureSides.scrollIntoViewIfNeeded();
   const recipeBefore = await recipe.boundingBox();
   const cyclesBefore = await cycles.boundingBox();
-  await options.getByRole('button', { name: 'Configure sides' }).click();
+  const editorBefore = await editor.boundingBox();
+  const viewportBefore = await options.evaluate(() => ({
+    scrollX,
+    scrollY,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  await configureSides.click();
+  const animationSamples = await options.evaluate(async () => {
+    type Bounds = Readonly<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }>;
+    const readBounds = (element: Element | null): Bounds | undefined => {
+      if (element === null) return undefined;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const samples: {
+      editor: Bounds | undefined;
+      recipe: Bounds | undefined;
+      scrollX: number;
+      scrollY: number;
+      clientWidth: number;
+    }[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+      const editorElement = document.querySelector(
+        '.workflow-workspace__editor',
+      );
+      const recipeElement = document.querySelector('.quick-setup__recipe');
+      samples.push({
+        editor: readBounds(editorElement),
+        recipe: readBounds(recipeElement),
+        scrollX,
+        scrollY,
+        clientWidth: document.documentElement.clientWidth,
+      });
+    }
+    return samples;
+  });
+  expect(editorBefore).not.toBeNull();
+  expect(recipeBefore).not.toBeNull();
+  for (const sample of animationSamples) {
+    expect(sample.editor).toMatchObject(editorBefore ?? {});
+    expect(sample.recipe).toMatchObject(recipeBefore ?? {});
+    expect({
+      scrollX: sample.scrollX,
+      scrollY: sample.scrollY,
+      clientWidth: sample.clientWidth,
+    }).toEqual(viewportBefore);
+  }
   for (let index = 0; index < 3; index += 1) {
     await options.getByRole('button', { name: 'Add side' }).click();
   }
 
   const drawer = options.getByRole('dialog', { name: 'Reward sides drawer' });
+  await expect(drawer).toHaveJSProperty('tagName', 'DIV');
+  expect(
+    await drawer.evaluate((element) => element.parentElement === document.body),
+  ).toBe(true);
+  await options.getByLabel('Workflow name').click();
+  await expect(drawer).toBeVisible();
   const topBar = options.locator('.workflow-studio-shell__top-bar');
   const footer = drawer.locator('.quick-reward-drawer__footer');
   const body = drawer.locator('.quick-reward-drawer__sides');
@@ -377,6 +444,8 @@ test('keeps the Quick recipe readable beside the desktop Reward side sheet', asy
 
   await options.setViewportSize({ width: 1024, height: 720 });
   await expect(drawer).toHaveAttribute('data-modal', 'true');
+  await expect(drawer).toHaveJSProperty('tagName', 'DIV');
+  await expect(options.locator('.quick-reward-drawer__overlay')).toBeVisible();
   const narrowDrawerBox = await drawer.boundingBox();
   expect(narrowDrawerBox).not.toBeNull();
   expect(narrowDrawerBox?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -385,8 +454,55 @@ test('keeps the Quick recipe readable beside the desktop Reward side sheet', asy
   ).toBeLessThanOrEqual(1024);
 
   await options.setViewportSize({ width: 1601, height: 1200 });
+  const editorBeforeExit = await editor.boundingBox();
+  const recipeBeforeExit = await recipe.boundingBox();
+  const viewportBeforeExit = await options.evaluate(() => ({
+    scrollX,
+    scrollY,
+    clientWidth: document.documentElement.clientWidth,
+  }));
   await drawer.getByRole('button', { name: 'Cancel' }).click();
-  await expect(drawer).toHaveAttribute('data-state', 'closing');
+  await expect(drawer).toHaveAttribute('data-state', 'closed');
+  const exitSamples = await options.evaluate(async () => {
+    const readBounds = (element: Element | null) => {
+      if (element === null) return undefined;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const samples: {
+      editor: ReturnType<typeof readBounds>;
+      recipe: ReturnType<typeof readBounds>;
+      scrollX: number;
+      scrollY: number;
+      clientWidth: number;
+    }[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+      samples.push({
+        editor: readBounds(
+          document.querySelector('.workflow-workspace__editor'),
+        ),
+        recipe: readBounds(document.querySelector('.quick-setup__recipe')),
+        scrollX,
+        scrollY,
+        clientWidth: document.documentElement.clientWidth,
+      });
+    }
+    return samples;
+  });
+  for (const sample of exitSamples) {
+    expect(sample.editor).toMatchObject(editorBeforeExit ?? {});
+    expect(sample.recipe).toMatchObject(recipeBeforeExit ?? {});
+    expect({
+      scrollX: sample.scrollX,
+      scrollY: sample.scrollY,
+      clientWidth: sample.clientWidth,
+    }).toEqual(viewportBeforeExit);
+  }
   await expect(drawer).not.toBeAttached();
   expect(
     (narrowDrawerBox?.y ?? 0) + (narrowDrawerBox?.height ?? 0),
