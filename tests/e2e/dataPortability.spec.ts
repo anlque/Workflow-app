@@ -36,7 +36,9 @@ test('round-trips a selected Workflow package', async ({
   await options
     .getByRole('button', { name: 'More actions for Portable focus' })
     .click();
-  await options.getByRole('button', { name: 'Delete Portable focus' }).click();
+  await options
+    .getByRole('menuitem', { name: 'Delete Portable focus' })
+    .click();
   await options.getByRole('button', { name: 'Delete workflow' }).click();
   await expect(
     options.getByRole('button', { name: 'Open Portable focus' }),

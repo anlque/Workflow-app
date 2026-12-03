@@ -452,7 +452,7 @@ describe('visual foundation', () => {
       'flex-direction: column;',
     );
     expect(declarationsFor('.asset-item__overflow')).toContain(
-      'position: absolute;',
+      'z-index: var(--z-dialog);',
     );
     expect(
       declarationsFor(
@@ -526,7 +526,7 @@ describe('visual foundation', () => {
       'white-space: nowrap;',
     );
     expect(declarationsFor('.workflow-list__overflow')).toContain(
-      'position: absolute;',
+      'z-index: var(--z-dialog);',
     );
     expect(stylesheet).toMatch(
       /@media \(max-width: 75rem\)[\s\S]*?\.asset-library__workspace\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\);/u,
@@ -670,7 +670,7 @@ describe('visual foundation', () => {
       declarationsFor('.phase-settings__card .phase-settings__basic'),
     ).toContain('grid-template-columns: minmax(0, 1fr);');
     expect(declarationsFor('.phase-actions-menu')).toContain(
-      'position: fixed;',
+      'z-index: var(--z-dialog);',
     );
     expect(declarationsFor('.phase-settings__cards')).toContain(
       'grid-template-columns: repeat(2, minmax(0, 1fr));',

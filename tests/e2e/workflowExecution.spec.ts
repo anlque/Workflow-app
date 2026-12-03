@@ -119,7 +119,7 @@ async function openAssetAction(
   await page
     .getByRole('button', { name: `More actions for ${assetName}` })
     .click();
-  await page.getByRole('button', { name: actionName }).click();
+  await page.getByRole('menuitem', { name: actionName }).click();
 }
 
 test('loads every MVP extension surface in an isolated profile', async ({
@@ -195,7 +195,7 @@ test('keeps Workflow discovery and primary actions operable at narrow widths', a
   await options
     .getByRole('button', { name: `More actions for ${movedName}` })
     .click();
-  await options.getByRole('button', { name: `Move ${movedName} up` }).click();
+  await options.getByRole('menuitem', { name: `Move ${movedName} up` }).click();
   await expect(detailedRows.first()).toHaveAttribute('aria-label', movedName);
 
   await options
@@ -210,13 +210,13 @@ test('keeps Workflow discovery and primary actions operable at narrow widths', a
     .getByRole('button', { name: `More actions for ${name}` })
     .click();
   await expect(
-    options.getByRole('button', { name: `Duplicate ${name}` }),
+    options.getByRole('menuitem', { name: `Duplicate ${name}` }),
   ).toBeVisible();
   await expect(
-    options.getByRole('button', { name: `Delete ${name}` }),
+    options.getByRole('menuitem', { name: `Delete ${name}` }),
   ).toBeVisible();
   await expect(
-    options.getByRole('button', { name: `Move ${name} up` }),
+    options.getByRole('menuitem', { name: `Move ${name} up` }),
   ).toHaveCount(0);
 
   await options.setViewportSize({ width: 640, height: 720 });
@@ -904,7 +904,7 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
   await focus
     .getByRole('button', { name: 'More actions for Embedded focus' })
     .click();
-  await focus.getByRole('button', { name: 'Delete Embedded focus' }).click();
+  await focus.getByRole('menuitem', { name: 'Delete Embedded focus' }).click();
   await expect(
     focus.getByRole('dialog', { name: 'Delete Embedded focus?' }),
   ).toBeVisible();

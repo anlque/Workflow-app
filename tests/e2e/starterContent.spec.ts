@@ -124,7 +124,9 @@ test('seeds starter Assets once and does not restore a retired Asset', async ({
   await options
     .getByRole('button', { name: 'More actions for Mosswood Canopy' })
     .click();
-  await options.getByRole('button', { name: 'Retire Mosswood Canopy' }).click();
+  await options
+    .getByRole('menuitem', { name: 'Retire Mosswood Canopy' })
+    .click();
   await options.getByRole('button', { name: 'Review usage' }).click();
   await options.getByRole('button', { name: 'Continue' }).click();
   await options
@@ -216,7 +218,7 @@ test('seeds three ordinary offline Workflows once and does not restore a deleted
     .getByRole('button', { name: 'More actions for Personal Quick Focus' })
     .click();
   await options
-    .getByRole('button', { name: 'Delete Personal Quick Focus' })
+    .getByRole('menuitem', { name: 'Delete Personal Quick Focus' })
     .click();
   await options.getByRole('button', { name: 'Delete workflow' }).click();
   await expect(

@@ -46,6 +46,22 @@ function rewardWorkflow(id: string, name: string): Workflow {
   });
 }
 
+function deferred(): Readonly<{
+  promise: Promise<void>;
+  resolve(): void;
+}> {
+  let resolvePromise: (() => void) | undefined;
+  const promise = new Promise<void>((resolve) => {
+    resolvePromise = resolve;
+  });
+  return {
+    promise,
+    resolve() {
+      resolvePromise?.();
+    },
+  };
+}
+
 function setup(workflows: readonly Workflow[] = []) {
   const callbacks = {
     onCreate: vi.fn(() => Promise.resolve()),
@@ -89,12 +105,38 @@ describe('WorkflowLibrary', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open Deep work' }));
     await openActions(user, 'Deep work');
+    expect(
+      screen.getByRole('menu').closest('[data-radix-popper-content-wrapper]')
+        ?.parentElement,
+    ).toBe(document.body);
     await user.click(
-      screen.getByRole('button', { name: 'Duplicate Deep work' }),
+      screen.getByRole('menuitem', { name: 'Duplicate Deep work' }),
     );
 
     expect(onOpen).toHaveBeenCalledWith(deepWork.id);
     expect(onDuplicate).toHaveBeenCalledWith(deepWork.id);
+  });
+
+  test('supports keyboard navigation and Escape in Workflow overflow', async () => {
+    const user = userEvent.setup();
+    setup([workflow('workflow-1', 'Deep work')]);
+    const trigger = screen.getByRole('button', {
+      name: 'More actions for Deep work',
+    });
+
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const duplicate = screen.getByRole('menuitem', {
+      name: 'Duplicate Deep work',
+    });
+    const remove = screen.getByRole('menuitem', { name: 'Delete Deep work' });
+    expect(duplicate).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(remove).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(duplicate).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
   });
 
   test('groups Quick before Detailed while preserving repository order and badges', () => {
@@ -209,7 +251,7 @@ describe('WorkflowLibrary', () => {
       'quick-z',
     ]);
     expect(
-      screen.queryByRole('button', { name: /Move .* (up|down)/u }),
+      screen.queryByRole('menuitem', { name: /Move .* (up|down)/u }),
     ).toBeNull();
 
     await user.selectOptions(
@@ -218,7 +260,7 @@ describe('WorkflowLibrary', () => {
     );
     await openActions(user, 'Alpha Quick');
     expect(
-      screen.getByRole('button', { name: 'Move Alpha Quick down' }),
+      screen.getByRole('menuitem', { name: 'Move Alpha Quick down' }),
     ).toBeEnabled();
   });
 
@@ -237,15 +279,49 @@ describe('WorkflowLibrary', () => {
 
       await user.click(trigger);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      await user.click(screen.getByRole('button', { name: actionName }));
+      await user.click(screen.getByRole('menuitem', { name: actionName }));
 
       expect(
-        screen.queryByRole('button', { name: actionName }),
+        screen.queryByRole('menuitem', { name: actionName }),
       ).not.toBeInTheDocument();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).toHaveFocus();
     },
   );
+
+  test('restores the originating trigger after a deferred Workflow action completes', async () => {
+    const user = userEvent.setup();
+    const operation = deferred();
+    const deepWork = workflow('workflow-1', 'Deep work');
+    const triggerName = 'More actions for Deep work';
+    render(
+      <WorkflowLibrary
+        workflows={[deepWork]}
+        onCreate={() => Promise.resolve()}
+        onOpen={() => undefined}
+        onDuplicate={() => operation.promise}
+        onDelete={() => Promise.resolve()}
+        onReorder={() => Promise.resolve()}
+      />,
+    );
+    const trigger = screen.getByRole('button', { name: triggerName });
+
+    await user.click(trigger);
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Duplicate Deep work' }),
+    );
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toBeDisabled();
+    expect(trigger).not.toHaveFocus();
+
+    operation.resolve();
+
+    await waitFor(() => {
+      expect(trigger).toBeEnabled();
+      expect(trigger).toHaveFocus();
+    });
+  });
 
   test('supports page import, row export and overflow management actions', async () => {
     const user = userEvent.setup();
@@ -267,13 +343,13 @@ describe('WorkflowLibrary', () => {
       screen.getByRole('button', { name: 'More actions for Deep work' }),
     );
     expect(
-      screen.getByRole('button', { name: 'Duplicate Deep work' }),
+      screen.getByRole('menuitem', { name: 'Duplicate Deep work' }),
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Delete Deep work' }),
+      screen.getByRole('menuitem', { name: 'Delete Deep work' }),
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Move Deep work up' }),
+      screen.getByRole('menuitem', { name: 'Move Deep work up' }),
     ).toBeVisible();
   });
 
@@ -370,7 +446,7 @@ describe('WorkflowLibrary', () => {
     const { onReorder } = setup([detailed, quickOne, quickTwo]);
     await openActions(user, 'Quick one');
     await user.click(
-      screen.getByRole('button', { name: 'Move Quick one down' }),
+      screen.getByRole('menuitem', { name: 'Move Quick one down' }),
     );
     expect(onReorder).toHaveBeenCalledWith([
       detailed.id,
@@ -401,7 +477,9 @@ describe('WorkflowLibrary', () => {
     });
 
     await openActions(user, 'Deep work');
-    await user.click(screen.getByRole('button', { name: 'Delete Deep work' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Delete Deep work' }),
+    );
     expect(
       screen.getByRole('dialog', { name: 'Delete Deep work?' }),
     ).toBeVisible();
@@ -409,7 +487,9 @@ describe('WorkflowLibrary', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
     expect(onDelete).not.toHaveBeenCalled();
   });
 
@@ -421,13 +501,17 @@ describe('WorkflowLibrary', () => {
     });
 
     await openActions(user, 'Deep work');
-    await user.click(screen.getByRole('button', { name: 'Delete Deep work' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Delete Deep work' }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Delete Deep work?' });
     fireEvent(dialog, new Event('cancel', { cancelable: true }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
   });
 
   test('moves focus to the stable create control after successful deletion', async () => {
@@ -457,7 +541,9 @@ describe('WorkflowLibrary', () => {
     render(<DeletionHarness />);
 
     await openActions(user, 'Deep work');
-    await user.click(screen.getByRole('button', { name: 'Delete Deep work' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Delete Deep work' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Delete workflow' }));
 
     expect(onDelete).toHaveBeenCalledWith(deepWork.id);
@@ -484,7 +570,9 @@ describe('WorkflowLibrary', () => {
     );
 
     await openActions(user, 'Deep work');
-    await user.click(screen.getByRole('button', { name: 'Delete Deep work' }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Delete Deep work' }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Delete Deep work?' });
     await user.click(screen.getByRole('button', { name: 'Delete workflow' }));
 
@@ -503,10 +591,10 @@ describe('WorkflowLibrary', () => {
 
     await openActions(user, 'Deep work');
     expect(
-      screen.getByRole('button', { name: 'Move Deep work up' }),
-    ).toBeDisabled();
+      screen.getByRole('menuitem', { name: 'Move Deep work up' }),
+    ).toHaveAttribute('aria-disabled', 'true');
     await user.click(
-      screen.getByRole('button', { name: 'Move Deep work down' }),
+      screen.getByRole('menuitem', { name: 'Move Deep work down' }),
     );
 
     expect(onReorder).toHaveBeenCalledWith([second.id, first.id]);
@@ -531,7 +619,7 @@ describe('WorkflowLibrary', () => {
 
     await openActions(user, 'Deep work');
 
-    const duplicateButtons = screen.getAllByRole('button', {
+    const duplicateButtons = screen.getAllByRole('menuitem', {
       name: 'Duplicate Deep work',
     });
     const duplicateButton = duplicateButtons.at(-1);

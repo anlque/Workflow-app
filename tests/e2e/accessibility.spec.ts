@@ -879,7 +879,7 @@ test('Asset Role dialog has no detectable axe violations', async ({
     name: 'More actions for role-image.png',
   });
   await moreTrigger.click();
-  const trigger = options.getByRole('button', {
+  const trigger = options.getByRole('menuitem', {
     name: 'Manage role for role-image.png',
   });
   await trigger.click();
@@ -1001,7 +1001,7 @@ test('Asset retirement dialog has no detectable axe violations', async ({
     name: 'More actions for retire-image.png',
   });
   await moreTrigger.click();
-  const trigger = options.getByRole('button', {
+  const trigger = options.getByRole('menuitem', {
     name: 'Retire retire-image.png',
   });
   await trigger.click();

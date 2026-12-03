@@ -21,7 +21,7 @@ async function openAssetAction(
   await page
     .getByRole('button', { name: `More actions for ${assetName}` })
     .click();
-  await page.getByRole('button', { name: actionName }).click();
+  await page.getByRole('menuitem', { name: actionName }).click();
 }
 
 test('protects Assets referenced by an immutable active Session snapshot', async ({
@@ -125,7 +125,7 @@ test('creates, follows and explicitly moves an Asset Role', async ({
   await roleTrigger.focus();
   await options.keyboard.press('Enter');
   await options
-    .getByRole('button', { name: 'Manage role for forest.png' })
+    .getByRole('menuitem', { name: 'Manage role for forest.png' })
     .focus();
   await options.keyboard.press('Enter');
   await options

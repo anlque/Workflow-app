@@ -1,3 +1,4 @@
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button, Dialog, Icon, Select } from '@/shared';
@@ -55,7 +56,6 @@ export function WorkflowLibrary({
   const [deleting, setDeleting] = useState<Workflow | null>(null);
   const [choosingMode, setChoosingMode] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [openActionsId, setOpenActionsId] = useState<WorkflowId | null>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<WorkflowSort>('manual');
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +64,7 @@ export function WorkflowLibrary({
   const createWorkflowTrigger = useRef<HTMLButtonElement>(null);
   const overflowTriggers = useRef(new Map<WorkflowId, HTMLButtonElement>());
   const deleteTrigger = useRef<HTMLButtonElement | null>(null);
+  const completedActionFocus = useRef<HTMLButtonElement | null>(null);
   const pendingDeleteFocus = useRef<
     { type: 'create' } | { type: 'trigger'; element: HTMLButtonElement } | null
   >(null);
@@ -76,10 +77,18 @@ export function WorkflowLibrary({
     else if (target.element.isConnected) target.element.focus();
   }, [deleting]);
 
+  useLayoutEffect(() => {
+    if (pendingAction !== null || completedActionFocus.current === null) return;
+    const target = completedActionFocus.current;
+    completedActionFocus.current = null;
+    if (target.isConnected) target.focus();
+  }, [pendingAction]);
+
   async function perform(
     key: string,
     action: () => Promise<void>,
     successMessage?: string,
+    focusAfter?: HTMLButtonElement,
   ) {
     setError(null);
     setSuccess(null);
@@ -92,20 +101,9 @@ export function WorkflowLibrary({
       setError(cause instanceof Error ? cause.message : 'The action failed.');
       return false;
     } finally {
+      completedActionFocus.current = focusAfter ?? null;
       setPendingAction(null);
     }
-  }
-
-  function performOverflow(
-    workflowId: WorkflowId,
-    key: string,
-    action: () => Promise<void>,
-  ) {
-    void perform(key, action).then((succeeded) => {
-      if (!succeeded) return;
-      setOpenActionsId(null);
-      overflowTriggers.current.get(workflowId)?.focus();
-    });
   }
 
   function reordered(workflow: Workflow, offset: -1 | 1) {
@@ -435,98 +433,99 @@ export function WorkflowLibrary({
                         <Icon name="export" size={18} />
                       </Button>
                     )}
-                    <Button
-                      buttonRef={(node) => {
-                        if (node === null) {
-                          overflowTriggers.current.delete(workflow.id);
-                        } else {
-                          overflowTriggers.current.set(workflow.id, node);
-                        }
-                      }}
-                      variant="quiet"
-                      iconOnly
-                      aria-label={`More actions for ${workflow.name}`}
-                      aria-expanded={openActionsId === workflow.id}
-                      onClick={() => {
-                        setOpenActionsId((current) =>
-                          current === workflow.id ? null : workflow.id,
-                        );
-                      }}
-                    >
-                      <Icon name="more" size={18} />
-                    </Button>
-                    {openActionsId !== workflow.id ? null : (
-                      <div className="workflow-list__overflow">
-                        {sort !== 'manual' ? null : (
-                          <>
-                            <Button
-                              variant="quiet"
-                              aria-label={`Move ${workflow.name} up`}
-                              disabled={sourceIndex === 0 || externallyBusy}
-                              pending={pendingAction === `up:${workflow.id}`}
-                              pendingLabel="Moving…"
-                              onClick={() => {
-                                performOverflow(
-                                  workflow.id,
-                                  `up:${workflow.id}`,
-                                  () => onReorder(reordered(workflow, -1)),
-                                );
-                              }}
-                            >
-                              Move up
-                            </Button>
-                            <Button
-                              variant="quiet"
-                              aria-label={`Move ${workflow.name} down`}
-                              disabled={
-                                sourceIndex === sourceGroup.length - 1 ||
-                                externallyBusy
-                              }
-                              pending={pendingAction === `down:${workflow.id}`}
-                              pendingLabel="Moving…"
-                              onClick={() => {
-                                performOverflow(
-                                  workflow.id,
-                                  `down:${workflow.id}`,
-                                  () => onReorder(reordered(workflow, 1)),
-                                );
-                              }}
-                            >
-                              Move down
-                            </Button>
-                          </>
-                        )}
+                    <DropdownMenu.Root modal={false}>
+                      <DropdownMenu.Trigger asChild>
                         <Button
-                          variant="quiet"
-                          aria-label={`Duplicate ${workflow.name}`}
-                          disabled={externallyBusy}
-                          pending={pendingAction === `duplicate:${workflow.id}`}
-                          pendingLabel="Duplicating…"
-                          onClick={() => {
-                            performOverflow(
-                              workflow.id,
-                              `duplicate:${workflow.id}`,
-                              () => onDuplicate(workflow.id),
-                            );
+                          buttonRef={(node) => {
+                            if (node === null) {
+                              overflowTriggers.current.delete(workflow.id);
+                            } else {
+                              overflowTriggers.current.set(workflow.id, node);
+                            }
                           }}
-                        >
-                          Duplicate
-                        </Button>
-                        <Button
                           variant="quiet"
-                          aria-label={`Delete ${workflow.name}`}
-                          disabled={externallyBusy}
-                          onClick={() => {
-                            deleteTrigger.current =
-                              overflowTriggers.current.get(workflow.id) ?? null;
-                            setOpenActionsId(null);
-                            setDeleting(workflow);
-                          }}
+                          iconOnly
+                          aria-label={`More actions for ${workflow.name}`}
+                          disabled={pendingAction !== null}
                         >
-                          Delete
+                          <Icon name="more" size={18} />
                         </Button>
-                      </div>
-                    )}
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content
+                          className="workflow-list__overflow"
+                          align="end"
+                          sideOffset={4}
+                          collisionPadding={8}
+                        >
+                          {sort !== 'manual' ? null : (
+                            <>
+                              <DropdownMenu.Item
+                                className="button button--quiet"
+                                aria-label={`Move ${workflow.name} up`}
+                                disabled={sourceIndex === 0 || externallyBusy}
+                                onSelect={() => {
+                                  void perform(
+                                    `up:${workflow.id}`,
+                                    () => onReorder(reordered(workflow, -1)),
+                                    undefined,
+                                    overflowTriggers.current.get(workflow.id),
+                                  );
+                                }}
+                              >
+                                Move up
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                className="button button--quiet"
+                                aria-label={`Move ${workflow.name} down`}
+                                disabled={
+                                  sourceIndex === sourceGroup.length - 1 ||
+                                  externallyBusy
+                                }
+                                onSelect={() => {
+                                  void perform(
+                                    `down:${workflow.id}`,
+                                    () => onReorder(reordered(workflow, 1)),
+                                    undefined,
+                                    overflowTriggers.current.get(workflow.id),
+                                  );
+                                }}
+                              >
+                                Move down
+                              </DropdownMenu.Item>
+                            </>
+                          )}
+                          <DropdownMenu.Item
+                            className="button button--quiet"
+                            aria-label={`Duplicate ${workflow.name}`}
+                            disabled={externallyBusy}
+                            onSelect={() => {
+                              void perform(
+                                `duplicate:${workflow.id}`,
+                                () => onDuplicate(workflow.id),
+                                undefined,
+                                overflowTriggers.current.get(workflow.id),
+                              );
+                            }}
+                          >
+                            Duplicate
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            className="button button--quiet"
+                            aria-label={`Delete ${workflow.name}`}
+                            disabled={externallyBusy}
+                            onSelect={() => {
+                              deleteTrigger.current =
+                                overflowTriggers.current.get(workflow.id) ??
+                                null;
+                              setDeleting(workflow);
+                            }}
+                          >
+                            Delete
+                          </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
                   </div>
                 </li>
               );

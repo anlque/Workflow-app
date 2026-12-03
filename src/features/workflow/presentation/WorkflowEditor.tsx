@@ -1,12 +1,11 @@
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   Fragment,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { assetRoleKey, type Asset, type AssetId } from '@/features/assets';
 import {
@@ -109,16 +108,12 @@ export function WorkflowEditor({
   const [openPhaseActionsKey, setOpenPhaseActionsKey] = useState<string | null>(
     null,
   );
-  const [phaseActionsPosition, setPhaseActionsPosition] = useState({
-    top: 0,
-    left: 0,
-  });
   const saveStatusTimer = useRef<number | undefined>(undefined);
   const phaseListRef = useRef<HTMLOListElement>(null);
   const phaseTabs = useRef(new Map<string, HTMLButtonElement>());
   const phaseDurationInputs = useRef(new Map<string, HTMLInputElement>());
   const phaseActionTriggers = useRef(new Map<string, HTMLButtonElement>());
-  const phaseActionsMenu = useRef<HTMLDivElement>(null);
+  const removedPhaseFocusKey = useRef<string | null>(null);
 
   useEffect(() => onDirtyChange?.(editor.dirty), [editor.dirty, onDirtyChange]);
 
@@ -252,60 +247,6 @@ export function WorkflowEditor({
   }, [selectedPhaseKey]);
 
   useEffect(() => {
-    if (openPhaseActionsKey !== null) {
-      queueMicrotask(() =>
-        phaseActionsMenu.current
-          ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
-          ?.focus(),
-      );
-    }
-  }, [openPhaseActionsKey]);
-
-  useLayoutEffect(() => {
-    if (openPhaseActionsKey === null) return;
-    const trigger = phaseActionTriggers.current.get(openPhaseActionsKey);
-    const menu = phaseActionsMenu.current;
-    if (trigger === undefined || menu === null) return;
-
-    const updatePosition = () => {
-      const triggerBounds = trigger.getBoundingClientRect();
-      const menuBounds = menu.getBoundingClientRect();
-      const gap = 4;
-      const inset = 8;
-      const preferredTop = triggerBounds.bottom + gap;
-      const top =
-        preferredTop + menuBounds.height <= window.innerHeight - inset
-          ? preferredTop
-          : Math.max(inset, triggerBounds.top - menuBounds.height - gap);
-      const left = Math.min(
-        Math.max(inset, triggerBounds.right - menuBounds.width),
-        Math.max(inset, window.innerWidth - menuBounds.width - inset),
-      );
-      setPhaseActionsPosition({ top, left });
-    };
-    const closeOnOutsidePointer = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        !menu.contains(target) &&
-        !trigger.contains(target)
-      ) {
-        closePhaseActions(openPhaseActionsKey, false);
-      }
-    };
-
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
-    return () => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-      document.removeEventListener('pointerdown', closeOnOutsidePointer);
-    };
-  }, [openPhaseActionsKey]);
-
-  useEffect(() => {
     if (
       openPhaseActionsKey !== null &&
       !editor.draft.phases.some(({ key }) => key === openPhaseActionsKey)
@@ -313,13 +254,6 @@ export function WorkflowEditor({
       setOpenPhaseActionsKey(null);
     }
   }, [editor.draft.phases, openPhaseActionsKey]);
-
-  function closePhaseActions(phaseKey: string, restoreFocus = true): void {
-    setOpenPhaseActionsKey(null);
-    if (restoreFocus) {
-      queueMicrotask(() => phaseActionTriggers.current.get(phaseKey)?.focus());
-    }
-  }
 
   useEffect(
     () => () => {
@@ -395,143 +329,105 @@ export function WorkflowEditor({
     const contentId = `phase-${phase.key}-content`;
     const contextualName = `${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`;
     return (
-      <div className="phase-card__actions">
-        <Button
-          variant="quiet"
-          buttonRef={(node) => {
-            if (node === null) phaseActionTriggers.current.delete(phase.key);
-            else phaseActionTriggers.current.set(phase.key, node);
-          }}
-          aria-label={`More actions for ${contextualName}`}
-          aria-haspopup="menu"
-          aria-expanded={openPhaseActionsKey === phase.key}
-          onClick={() => {
-            setOpenPhaseActionsKey((current) =>
-              current === phase.key ? null : phase.key,
-            );
-          }}
-        >
-          <Icon name="more" size="1.25rem" />
-        </Button>
-        {openPhaseActionsKey === phase.key
-          ? createPortal(
-              <div
-                ref={phaseActionsMenu}
-                className="phase-actions-menu phase-actions-menu--portal"
-                style={phaseActionsPosition}
-                role="menu"
-                aria-label={`Actions for ${contextualName}`}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault();
-                    closePhaseActions(phase.key);
-                    return;
-                  }
-                  if (
-                    event.key === 'ArrowDown' ||
-                    event.key === 'ArrowUp' ||
-                    event.key === 'Home' ||
-                    event.key === 'End'
-                  ) {
-                    const items = Array.from(
-                      event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                        '[role="menuitem"]:not(:disabled)',
-                      ),
-                    );
-                    const current = items.indexOf(
-                      document.activeElement as HTMLButtonElement,
-                    );
-                    const next =
-                      event.key === 'Home'
-                        ? 0
-                        : event.key === 'End'
-                          ? items.length - 1
-                          : event.key === 'ArrowDown'
-                            ? (current + 1) % items.length
-                            : (current - 1 + items.length) % items.length;
-                    event.preventDefault();
-                    items[next]?.focus();
-                  }
+      <DropdownMenu.Root
+        modal={false}
+        open={openPhaseActionsKey === phase.key}
+        onOpenChange={(open) => {
+          setOpenPhaseActionsKey(open ? phase.key : null);
+        }}
+      >
+        <div className="phase-card__actions">
+          <DropdownMenu.Trigger asChild>
+            <Button
+              variant="quiet"
+              buttonRef={(node) => {
+                if (node === null)
+                  phaseActionTriggers.current.delete(phase.key);
+                else phaseActionTriggers.current.set(phase.key, node);
+              }}
+              aria-label={`More actions for ${contextualName}`}
+            >
+              <Icon name="more" size="1.25rem" />
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              className="phase-actions-menu phase-actions-menu--portal"
+              aria-label={`Actions for ${contextualName}`}
+              align="end"
+              sideOffset={4}
+              collisionPadding={8}
+              onCloseAutoFocus={(event) => {
+                const nextFocusKey = removedPhaseFocusKey.current;
+                if (nextFocusKey === null) return;
+                event.preventDefault();
+                removedPhaseFocusKey.current = null;
+                phaseTabs.current.get(nextFocusKey)?.focus();
+              }}
+            >
+              <DropdownMenu.Item
+                className="phase-actions-menu__item"
+                aria-controls={contentId}
+                aria-expanded={!collapsed}
+                onSelect={() => {
+                  setCollapsedPhaseKeys((current) => {
+                    const next = new Set(current);
+                    if (next.has(phase.key)) next.delete(phase.key);
+                    else next.add(phase.key);
+                    return next;
+                  });
                 }}
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-controls={contentId}
-                  aria-expanded={!collapsed}
-                  onClick={() => {
-                    setCollapsedPhaseKeys((current) => {
-                      const next = new Set(current);
-                      if (next.has(phase.key)) next.delete(phase.key);
-                      else next.add(phase.key);
-                      return next;
-                    });
-                    closePhaseActions(phase.key);
-                  }}
-                >
-                  {collapsed ? 'Expand' : 'Collapse'} {fallbackName}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={index === 0}
-                  onClick={() => {
-                    movePhase(phase.key, index - 1);
-                    closePhaseActions(phase.key);
-                  }}
-                >
-                  Move {fallbackName} up
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={index === editor.draft.phases.length - 1}
-                  onClick={() => {
-                    movePhase(phase.key, index + 1);
-                    closePhaseActions(phase.key);
-                  }}
-                >
-                  Move {fallbackName} down
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={editor.draft.phases.length === 1}
-                  onClick={() => {
-                    const nextFocusKey =
-                      editor.draft.phases[index + 1]?.key ??
-                      editor.draft.phases[index - 1]?.key;
-                    setCollapsedPhaseKeys((current) => {
-                      const next = new Set(current);
-                      next.delete(phase.key);
-                      return next;
-                    });
-                    editor.removePhase(phase.key);
-                    setOpenPhaseActionsKey(null);
-                    if (nextFocusKey !== undefined) {
-                      queueMicrotask(() =>
-                        phaseTabs.current.get(nextFocusKey)?.focus(),
-                      );
-                    }
-                  }}
-                >
-                  Remove {fallbackName}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    editor.duplicatePhase(index);
-                    closePhaseActions(phase.key);
-                  }}
-                >
-                  Duplicate {fallbackName}
-                </button>
-              </div>,
-              document.body,
-            )
-          : null}
-      </div>
+                {collapsed ? 'Expand' : 'Collapse'} {fallbackName}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                className="phase-actions-menu__item"
+                disabled={index === 0}
+                onSelect={() => {
+                  movePhase(phase.key, index - 1);
+                }}
+              >
+                Move {fallbackName} up
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                className="phase-actions-menu__item"
+                disabled={index === editor.draft.phases.length - 1}
+                onSelect={() => {
+                  movePhase(phase.key, index + 1);
+                }}
+              >
+                Move {fallbackName} down
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                className="phase-actions-menu__item"
+                disabled={editor.draft.phases.length === 1}
+                onSelect={() => {
+                  removedPhaseFocusKey.current =
+                    editor.draft.phases[index + 1]?.key ??
+                    editor.draft.phases[index - 1]?.key ??
+                    null;
+                  setCollapsedPhaseKeys((current) => {
+                    const next = new Set(current);
+                    next.delete(phase.key);
+                    return next;
+                  });
+                  editor.removePhase(phase.key);
+                }}
+              >
+                Remove {fallbackName}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                className="phase-actions-menu__item"
+                onSelect={() => {
+                  editor.duplicatePhase(index);
+                }}
+              >
+                Duplicate {fallbackName}
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </div>
+      </DropdownMenu.Root>
     );
   }
 

@@ -391,24 +391,50 @@ describe('AssetLibrary', () => {
     await user.click(
       screen.getByRole('button', { name: 'More actions for Rain' }),
     );
+    expect(
+      screen.getByRole('menu').closest('[data-radix-popper-content-wrapper]')
+        ?.parentElement,
+    ).toBe(document.body);
     await user.click(
-      screen.getByRole('button', { name: 'Manage role for Rain' }),
+      screen.getByRole('menuitem', { name: 'Manage role for Rain' }),
     );
     expect(
-      screen.getByRole('dialog', { name: 'Manage Role for Rain' }),
+      await screen.findByRole('dialog', { name: 'Manage Role for Rain' }),
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await user.click(
       screen.getByRole('button', { name: 'More actions for Rain' }),
     );
-    await user.click(screen.getByRole('button', { name: 'Retire Rain' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Retire Rain' }));
     expect(screen.getByRole('dialog', { name: 'Retire Rain' })).toBeVisible();
+  });
+
+  test('supports keyboard navigation and Escape in Asset overflow', async () => {
+    const user = userEvent.setup();
+    setup();
+    const trigger = screen.getByRole('button', {
+      name: 'More actions for Rain',
+    });
+
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const manage = screen.getByRole('menuitem', {
+      name: 'Manage role for Rain',
+    });
+    const retire = screen.getByRole('menuitem', { name: 'Retire Rain' });
+    expect(manage).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(retire).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(manage).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
   });
 
   test('closes an Asset overflow when that Asset is selected', async () => {
     const user = userEvent.setup();
-    const { view } = setup();
+    setup();
     const trigger = screen.getByRole('button', {
       name: 'More actions for Rain',
     });
@@ -417,7 +443,7 @@ describe('AssetLibrary', () => {
 
     await user.click(screen.getByRole('button', { name: 'Select Rain' }));
 
-    expect(view.container.querySelector('.asset-item__overflow')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'More actions for Rain' }),
     ).toBeNull();
@@ -441,7 +467,7 @@ describe('AssetLibrary', () => {
     });
     expect(restoredTrigger).toHaveAttribute('aria-expanded', 'false');
     expect(
-      screen.queryByRole('button', { name: 'Manage role for Rain' }),
+      screen.queryByRole('menuitem', { name: 'Manage role for Rain' }),
     ).toBeNull();
   });
 

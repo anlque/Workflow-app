@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
@@ -21,6 +22,21 @@ describe('Button', () => {
       'type',
       'button',
     );
+  });
+
+  test('forwards both composition and existing button refs', () => {
+    const compositionRef = createRef<HTMLButtonElement>();
+    const buttonRef = createRef<HTMLButtonElement>();
+
+    render(
+      <Button ref={compositionRef} buttonRef={buttonRef}>
+        Open menu
+      </Button>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Open menu' });
+    expect(compositionRef.current).toBe(button);
+    expect(buttonRef.current).toBe(button);
   });
 
   test('preserves icon-only accessible name, geometry and focus while pending', async () => {

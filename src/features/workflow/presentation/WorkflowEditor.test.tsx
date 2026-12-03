@@ -114,6 +114,10 @@ describe('WorkflowEditor', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Setup mode' }));
     expect(
+      screen.getByRole('menu').closest('[data-radix-popper-content-wrapper]')
+        ?.parentElement,
+    ).toBe(document.body);
+    expect(
       screen.getByRole('menuitemradio', { name: /Detailed setup/u }),
     ).toHaveAttribute('aria-checked', 'true');
     const reverse = screen.getByRole('menuitemradio', { name: /Quick setup/u });
@@ -312,16 +316,39 @@ describe('WorkflowEditor', () => {
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(
-      screen.queryByRole('menu', { name: 'Actions for Phase 1: One' }),
+      screen.queryByRole('menu', { name: 'More actions for Phase 1: One' }),
     ).toBeNull();
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    const menu = screen.getByRole('menu', { name: 'Actions for Phase 1: One' });
-    await user.click(
+    const menu = screen.getByRole('menu', {
+      name: 'More actions for Phase 1: One',
+    });
+    expect(menu).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Collapse Phase 1' }),
+    ).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(
       within(menu).getByRole('menuitem', { name: 'Duplicate Phase 1' }),
+    ).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Collapse Phase 1' }),
+    ).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const reopenedMenu = screen.getByRole('menu', {
+      name: 'More actions for Phase 1: One',
+    });
+    await user.click(
+      within(reopenedMenu).getByRole('menuitem', {
+        name: 'Duplicate Phase 1',
+      }),
     );
     expect(
-      screen.queryByRole('menu', { name: 'Actions for Phase 1: One' }),
+      screen.queryByRole('menu', { name: 'More actions for Phase 1: One' }),
     ).toBeNull();
     expect(trigger).toHaveFocus();
     expect(
@@ -365,7 +392,9 @@ describe('WorkflowEditor', () => {
     await user.click(
       screen.getByRole('button', { name: 'More actions for Phase 2: Two' }),
     );
-    const menu = screen.getByRole('menu', { name: 'Actions for Phase 2: Two' });
+    const menu = screen.getByRole('menu', {
+      name: 'More actions for Phase 2: Two',
+    });
     expect(
       within(menu).getByRole('menuitem', { name: 'Collapse Phase 2' }),
     ).toBeVisible();
@@ -410,8 +439,11 @@ describe('WorkflowEditor', () => {
     );
 
     const { trigger, menu } = await openPhaseActions(user, 'Phase 2: Two');
-    expect(menu.parentElement).toBe(document.body);
+    expect(
+      menu.closest('[data-radix-popper-content-wrapper]')?.parentElement,
+    ).toBe(document.body);
     expect(menu).toHaveClass('phase-actions-menu--portal');
+    expect(menu).toHaveAttribute('data-align', 'end');
 
     await user.click(screen.getByRole('tab', { name: 'Reward Dice' }));
     expect(screen.queryByRole('menu')).toBeNull();
@@ -1631,7 +1663,7 @@ describe('WorkflowEditor', () => {
     actions = await openPhaseActions(user, 'Phase 1: Review');
     expect(
       within(actions.menu).getByRole('menuitem', { name: 'Move Phase 1 up' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   test('previews and commits pointer reorder once from the dedicated handle', () => {

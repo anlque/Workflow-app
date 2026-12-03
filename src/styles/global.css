@@ -1422,10 +1422,7 @@ textarea {
 }
 
 .workflow-list__overflow {
-  position: absolute;
-  z-index: var(--z-navigation);
-  top: calc(50% + 1.5rem);
-  right: var(--space-3);
+  z-index: var(--z-dialog);
   display: grid;
   min-width: 10rem;
   padding: var(--space-2);
@@ -2558,7 +2555,6 @@ textarea {
 }
 
 .phase-actions-menu {
-  position: fixed;
   z-index: var(--z-dialog);
   display: grid;
   min-width: 12rem;
@@ -2569,7 +2565,7 @@ textarea {
   box-shadow: var(--elevation-raised);
 }
 
-.phase-actions-menu > button {
+.phase-actions-menu__item {
   min-height: var(--control-height-compact);
   padding: var(--space-2) var(--space-3);
   color: var(--color-ink);
@@ -2579,12 +2575,11 @@ textarea {
   border-radius: var(--radius-control);
 }
 
-.phase-actions-menu > button:hover,
-.phase-actions-menu > button:focus-visible {
+.phase-actions-menu__item[data-highlighted] {
   background: var(--color-accent-soft);
 }
 
-.phase-actions-menu > button:disabled {
+.phase-actions-menu__item[data-disabled] {
   color: var(--color-ink-muted);
   opacity: 0.55;
 }
@@ -3386,10 +3381,7 @@ textarea {
 }
 
 .asset-item__overflow {
-  position: absolute;
-  z-index: var(--z-navigation);
-  right: 0;
-  bottom: calc(100% + var(--space-1));
+  z-index: var(--z-dialog);
   display: grid;
   min-width: 10rem;
   padding: var(--space-2);
@@ -4123,10 +4115,7 @@ textarea {
 
 .workflow-switcher__menu,
 .workflow-mode-switcher__menu {
-  position: absolute;
   z-index: var(--z-dialog);
-  inset-block-start: calc(100% + var(--space-2));
-  inset-inline-start: 0;
   display: grid;
   gap: var(--space-2);
   width: min(20rem, calc(100vw - 2rem));
@@ -4148,7 +4137,7 @@ textarea {
 }
 
 .workflow-switcher__menu button,
-.workflow-mode-switcher__menu button {
+.workflow-mode-switcher__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4165,9 +4154,8 @@ textarea {
 .workflow-switcher__menu button:hover,
 .workflow-switcher__menu button:focus-visible,
 .workflow-switcher__menu button[aria-checked='true'],
-.workflow-mode-switcher__menu button:hover,
-.workflow-mode-switcher__menu button:focus-visible,
-.workflow-mode-switcher__menu button[aria-checked='true'] {
+.workflow-mode-switcher__item[data-highlighted],
+.workflow-mode-switcher__item[aria-checked='true'] {
   background: var(--color-accent-soft);
 }
 

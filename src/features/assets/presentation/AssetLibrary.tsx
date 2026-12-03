@@ -1,3 +1,4 @@
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 
 import { Button, Icon, SegmentedControl, Select } from '@/shared';
@@ -91,7 +92,6 @@ export function AssetLibrary({
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<AssetKindFilter>('all');
   const [roleFilter, setRoleFilter] = useState('all');
-  const [openActionsId, setOpenActionsId] = useState<AssetId | null>(null);
   const actionTriggers = useRef(new Map<AssetId, HTMLButtonElement>());
   const [metadata, setMetadata] = useState<
     ReadonlyMap<AssetId, AssetPreviewMetadata>
@@ -156,15 +156,6 @@ export function AssetLibrary({
     }
     setSelectedAssetId(initialAsset?.id);
   }, [assets, initialAsset?.id, selectedAssetId]);
-
-  useEffect(() => {
-    if (
-      openActionsId !== null &&
-      !filteredAssets.some(({ id }) => id === openActionsId)
-    ) {
-      setOpenActionsId(null);
-    }
-  }, [assets, kindFilter, openActionsId, query, roleFilter]);
 
   async function importFile(
     event: ChangeEvent<HTMLInputElement>,
@@ -262,7 +253,6 @@ export function AssetLibrary({
                   aria-label={`Select ${asset.name}`}
                   aria-pressed={selectedAsset?.id === asset.id}
                   onClick={() => {
-                    setOpenActionsId(null);
                     setSelectedAssetId(asset.id);
                   }}
                 >
@@ -313,7 +303,6 @@ export function AssetLibrary({
                     aria-label={`Select ${asset.name}`}
                     aria-pressed={selectedAsset?.id === asset.id}
                     onClick={() => {
-                      setOpenActionsId(null);
                       setSelectedAssetId(asset.id);
                     }}
                   >
@@ -335,55 +324,60 @@ export function AssetLibrary({
                 </>
               )}
               {selectedAsset?.id === asset.id ? null : (
-                <div className="asset-item__overflow-anchor">
-                  <Button
-                    buttonRef={(node) => {
-                      if (node === null)
-                        actionTriggers.current.delete(asset.id);
-                      else actionTriggers.current.set(asset.id, node);
-                    }}
-                    variant="quiet"
-                    iconOnly
-                    aria-label={`More actions for ${asset.name}`}
-                    aria-expanded={openActionsId === asset.id}
-                    data-asset-actions-id={asset.id}
-                    onClick={() => {
-                      setOpenActionsId((current) =>
-                        current === asset.id ? null : asset.id,
-                      );
-                    }}
-                  >
-                    <Icon name="more" size={18} />
-                  </Button>
-                  {openActionsId !== asset.id ? null : (
-                    <div className="asset-item__overflow">
+                <DropdownMenu.Root modal={false}>
+                  <div className="asset-item__overflow-anchor">
+                    <DropdownMenu.Trigger asChild>
                       <Button
-                        variant="quiet"
-                        aria-label={`Manage role for ${asset.name}`}
-                        onClick={() => {
-                          const trigger = actionTriggers.current.get(asset.id);
-                          if (trigger === undefined) return;
-                          setOpenActionsId(null);
-                          openRoleDialog(asset, trigger);
+                        buttonRef={(node) => {
+                          if (node === null)
+                            actionTriggers.current.delete(asset.id);
+                          else actionTriggers.current.set(asset.id, node);
                         }}
-                      >
-                        Manage Role
-                      </Button>
-                      <Button
                         variant="quiet"
-                        aria-label={`Retire ${asset.name}`}
-                        onClick={() => {
-                          const trigger = actionTriggers.current.get(asset.id);
-                          if (trigger === undefined) return;
-                          setOpenActionsId(null);
-                          openRetirementDialog(asset, trigger);
-                        }}
+                        iconOnly
+                        aria-label={`More actions for ${asset.name}`}
+                        data-asset-actions-id={asset.id}
                       >
-                        Retire Asset
+                        <Icon name="more" size={18} />
                       </Button>
-                    </div>
-                  )}
-                </div>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        className="asset-item__overflow"
+                        align="end"
+                        sideOffset={4}
+                        collisionPadding={8}
+                      >
+                        <DropdownMenu.Item
+                          className="button button--quiet"
+                          aria-label={`Manage role for ${asset.name}`}
+                          onSelect={() => {
+                            const trigger = actionTriggers.current.get(
+                              asset.id,
+                            );
+                            if (trigger === undefined) return;
+                            openRoleDialog(asset, trigger);
+                          }}
+                        >
+                          Manage Role
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          className="button button--quiet"
+                          aria-label={`Retire ${asset.name}`}
+                          onSelect={() => {
+                            const trigger = actionTriggers.current.get(
+                              asset.id,
+                            );
+                            if (trigger === undefined) return;
+                            openRetirementDialog(asset, trigger);
+                          }}
+                        >
+                          Retire Asset
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </div>
+                </DropdownMenu.Root>
               )}
             </li>
           ))}
