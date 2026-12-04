@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, test, vi } from 'vitest';
@@ -1235,14 +1242,53 @@ describe('WorkflowStudio', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Stay' }));
     expect(screen.getByLabelText('Workflow name')).toHaveValue('Unsaved name');
+    expect(screen.getByRole('tab', { name: 'Workflows' })).toHaveFocus();
     await user.click(screen.getByRole('tab', { name: 'Assets' }));
     expect(
       screen.getByRole('dialog', { name: 'Discard changes?' }),
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(screen.getByRole('tab', { name: 'Assets' })).toHaveFocus();
     expect(
       screen.getByRole('heading', { name: 'Asset Library', level: 1 }),
     ).toBeVisible();
+  });
+
+  test('ignores secondary and modified pointer activation on the active Workflows tab', async () => {
+    const user = userEvent.setup();
+    const saved = createWorkflow({
+      id: 'saved-workflow',
+      name: 'Saved workflow',
+      phases: [{ type: 'focus', durationSeconds: 1_500, environment: {} }],
+    });
+    render(
+      <WorkflowStudio
+        dependencies={dependencies({
+          load: () =>
+            Promise.resolve({
+              workflows: [saved],
+              assets: [],
+              settings: {
+                ...defaultSettings,
+                lastSelectedWorkflowId: saved.id,
+              },
+            }),
+        })}
+      />,
+    );
+
+    const workflowName = await screen.findByLabelText('Workflow name');
+    await user.clear(workflowName);
+    await user.type(workflowName, 'Unsaved name');
+    const workflowsTab = screen.getByRole('tab', { name: 'Workflows' });
+
+    fireEvent.pointerDown(workflowsTab, { button: 2 });
+    fireEvent.pointerDown(workflowsTab, { button: 0, ctrlKey: true });
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard changes?' }),
+    ).toBeNull();
+    expect(screen.getByLabelText('Workflow name')).toHaveValue('Unsaved name');
   });
 
   test('keeps every live audio and appearance preference while theme and motion change', async () => {
@@ -2020,6 +2066,7 @@ describe('WorkflowStudio', () => {
       screen.getByRole('tablist', { name: 'Configuration' }),
     ).toHaveAttribute('aria-orientation', 'vertical');
     expect(workflowsTab).toHaveAttribute('aria-selected', 'true');
+    expect(workflowsTab).toHaveAttribute('data-state', 'active');
     expect(screen.getByRole('tabpanel', { name: 'Workflows' })).toBeVisible();
 
     workflowsTab.focus();
@@ -2031,7 +2078,17 @@ describe('WorkflowStudio', () => {
       'true',
     );
     expect(screen.getByRole('tabpanel', { name: 'Assets' })).toBeVisible();
-    expect(screen.queryByRole('tabpanel', { name: 'Workflows' })).toBeNull();
+    expect(document.getElementById('panel-workflows')).toHaveAttribute(
+      'data-state',
+      'inactive',
+    );
+    expect(document.getElementById('panel-workflows')).toHaveAttribute(
+      'hidden',
+    );
+    await user.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(workflowsTab).toHaveFocus();
     expect(container.querySelector('.brand-logo')).toHaveAttribute(
       'src',
       '/brand/locusora-mark.svg',

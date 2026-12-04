@@ -8,6 +8,8 @@ describe('WorkflowStudioShell', () => {
   test('owns the branded rail, contextual banner and main landmark', () => {
     render(
       <WorkflowStudioShell
+        value="workflows"
+        onValueChange={() => undefined}
         workflowCount={6}
         assetCount={12}
         topBar={<strong>Workflow Studio</strong>}
@@ -65,6 +67,8 @@ describe('WorkflowStudioShell', () => {
     const user = userEvent.setup();
     render(
       <WorkflowStudioShell
+        value="workflows"
+        onValueChange={() => undefined}
         workflowCount={0}
         assetCount={0}
         topBar={<span>Workflow Studio</span>}
@@ -100,6 +104,8 @@ describe('WorkflowStudioShell', () => {
     );
     const { unmount } = render(
       <WorkflowStudioShell
+        value="workflows"
+        onValueChange={() => undefined}
         workflowCount={0}
         assetCount={0}
         topBar={<span>Workflow Studio</span>}

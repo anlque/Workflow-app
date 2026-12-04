@@ -1,4 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import * as Tabs from '@radix-ui/react-tabs';
 import {
   Fragment,
   useEffect,
@@ -514,479 +515,457 @@ export function WorkflowEditor({
         </div>
       </WorkflowEditorChromeIdentity>
 
-      <div className="editor-section-tabs" role="tablist" aria-label="Editor">
-        <button
-          id="editor-tab-phases"
-          type="button"
-          role="tab"
-          aria-selected={editorSection === 'phases'}
-          aria-controls="editor-panel-phases"
-          tabIndex={editorSection === 'phases' ? 0 : -1}
-          onClick={() => {
-            setEditorSection('phases');
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'ArrowRight' ||
-              event.key === 'ArrowLeft' ||
-              event.key === 'End'
-            ) {
-              event.preventDefault();
-              setEditorSection('reward');
-              queueMicrotask(() =>
-                document.getElementById('editor-tab-reward')?.focus(),
-              );
-            }
-          }}
-        >
-          Phases
-        </button>
-        <button
-          id="editor-tab-reward"
-          type="button"
-          role="tab"
-          aria-selected={editorSection === 'reward'}
-          aria-controls="editor-panel-reward"
-          tabIndex={editorSection === 'reward' ? 0 : -1}
-          onClick={() => {
-            setEditorSection('reward');
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'ArrowLeft' ||
-              event.key === 'ArrowRight' ||
-              event.key === 'Home'
-            ) {
-              event.preventDefault();
-              setEditorSection('phases');
-              queueMicrotask(() =>
-                document.getElementById('editor-tab-phases')?.focus(),
-              );
-            }
-          }}
-        >
-          <span>Reward Dice</span>
-          <span
-            className="editor-section-tabs__reward-status"
-            aria-hidden="true"
-          >
-            · {editor.draft.rewardDice.enabled ? 'Enabled' : 'Disabled'}
-          </span>
-        </button>
-      </div>
-
-      <section
-        className="phase-editor"
-        id="editor-panel-phases"
-        role="tabpanel"
-        aria-labelledby="editor-tab-phases"
-        hidden={editorSection !== 'phases'}
+      <Tabs.Root
+        className="workflow-editor__tabs-root"
+        value={editorSection}
+        onValueChange={(value) => {
+          setEditorSection(value as 'phases' | 'reward');
+        }}
       >
-        <div className="section-heading">
-          <div>
-            <h2 id="phases-title">Phases</h2>
-            <p>Run from top to bottom.</p>
-          </div>
-        </div>
-        <div className="phase-sequence-layout">
-          <div className="phase-sequence__add">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                editor.addPhase();
-              }}
+        <Tabs.List className="editor-section-tabs" aria-label="Editor">
+          <Tabs.Trigger value="phases" id="editor-tab-phases">
+            Phases
+          </Tabs.Trigger>
+          <Tabs.Trigger value="reward" id="editor-tab-reward">
+            <span>Reward Dice</span>
+            <span
+              className="editor-section-tabs__reward-status"
+              aria-hidden="true"
             >
-              <Icon name="plus" size="1.25rem" />
-              <span>Add phase</span>
-            </Button>
-          </div>
-          <ol
-            ref={phaseListRef}
-            className="phase-sequence"
-            aria-label="Phase sequence"
-          >
-            {editor.draft.phases.map((phase, index) => {
-              const fallbackName = `Phase ${String(index + 1)}`;
-              const displayName = phase.name.trim() || fallbackName;
-              const hasRewardMarker =
-                editor.draft.rewardDice.enabled &&
-                editor.rewardAfterPhaseKeys.includes(phase.key);
-              const accessibleName = `Select ${fallbackName}${
-                displayName === fallbackName ? '' : `: ${displayName}`
-              } · ${phase.type === 'focus' ? 'Focus' : 'Break'} · ${
-                phase.durationMinutes
-              } min${hasRewardMarker ? ' · Reward after this phase' : ''}`;
-              const thumbnailAsset = resolvePhaseImage(
-                phase.backgroundAsset,
-                assets,
-              );
-              return (
-                <Fragment key={phase.key}>
-                  {dropGapIndex === index ? (
-                    <li
-                      className="phase-drop-indicator"
-                      data-testid="phase-drop-indicator"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <li
-                    className="phase-sequence__entry phase-sequence__card"
-                    data-selected={phase.key === selectedPhaseKey || undefined}
-                    data-dragging={
-                      phaseDrag.activePhaseKey === phase.key || undefined
-                    }
-                    ref={(node) => {
-                      phaseDrag.registerPhase(phase.key, node);
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="phase-drag-handle"
-                      tabIndex={-1}
-                      aria-label={`Drag ${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`}
-                      title={`Drag ${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`}
-                      {...phaseDrag.getHandleProps(phase.key)}
-                    >
-                      <Icon name="dragHandle" size="1.25rem" />
-                    </button>
-                    <button
-                      ref={(node) => {
-                        if (node === null) phaseTabs.current.delete(phase.key);
-                        else phaseTabs.current.set(phase.key, node);
-                      }}
-                      type="button"
-                      className="phase-sequence__item"
-                      aria-label={accessibleName}
-                      aria-pressed={phase.key === selectedPhaseKey}
-                      tabIndex={phase.key === selectedPhaseKey ? 0 : -1}
-                      onClick={() => {
-                        setSelectedPhaseKey(phase.key);
-                      }}
-                      onKeyDown={(event) => {
-                        handlePhaseTabKey(event, phase.key);
-                      }}
-                    >
-                      <span
-                        className="phase-sequence__thumbnail"
-                        data-testid="phase-thumbnail"
-                        aria-hidden="true"
-                      >
-                        {thumbnailAsset === undefined ? (
-                          <span
-                            className="phase-sequence__thumbnail-fallback"
-                            style={
-                              phase.backgroundColor.trim()
-                                ? {
-                                    backgroundColor:
-                                      phase.backgroundColor.trim(),
-                                  }
-                                : undefined
-                            }
-                          />
-                        ) : (
-                          <AssetPreview
-                            asset={thumbnailAsset}
-                            loadBlob={loadAssetBlob}
-                            createObjectUrl={createObjectUrl}
-                            revokeObjectUrl={revokeObjectUrl}
-                          />
-                        )}
-                      </span>
-                      <span className="phase-sequence__type">
-                        {String(index + 1).padStart(2, '0')} ·{' '}
-                        {phase.type === 'focus' ? 'Focus' : 'Break'}
-                      </span>
-                      <strong>{displayName}</strong>
-                      <small className="phase-sequence__duration">
-                        {phase.durationMinutes} min
-                      </small>
-                      {hasRewardMarker ? (
-                        <span
-                          className="phase-sequence__reward-marker"
-                          title="Reward after this phase"
-                          aria-label="Reward after this phase"
-                        >
-                          <Icon name="reward" size="1rem" />
-                        </span>
-                      ) : null}
-                    </button>
-                    {renderPhaseActions(
-                      phase,
-                      index,
-                      fallbackName,
-                      displayName,
-                    )}
-                  </li>
-                </Fragment>
-              );
-            })}
-            {dropGapIndex === editor.draft.phases.length ? (
-              <li
-                className="phase-drop-indicator"
-                data-testid="phase-drop-indicator"
-                aria-hidden="true"
-              />
-            ) : null}
-          </ol>
-        </div>
-        {selectedPhase === undefined ? null : (
-          <PhaseEnvironmentPreview
-            phaseName={selectedPhase.name}
-            phasePosition={selectedPhaseIndex + 1}
-            totalPhases={editor.draft.phases.length}
-            phaseType={selectedPhase.type}
-            durationMinutes={selectedPhase.durationMinutes}
-            backgroundColor={selectedPhase.backgroundColor}
-            backgroundAsset={selectedPhase.backgroundAsset}
-            audioAsset={selectedPhase.audioAsset}
-            assets={assets}
-            loadBlob={loadAssetBlob}
-            createObjectUrl={createObjectUrl}
-            revokeObjectUrl={revokeObjectUrl}
-          />
-        )}
-        {selectedPhase === undefined
-          ? null
-          : (() => {
-              const phase = selectedPhase;
-              const index = selectedPhaseIndex;
-              const fallbackName = `Phase ${String(index + 1)}`;
-              const displayName = phase.name.trim() || fallbackName;
-              const collapsed = collapsedPhaseKeys.has(phase.key);
-              const contentId = `phase-${phase.key}-content`;
-              return (
-                <section
-                  className="phase-settings"
-                  aria-label={`${displayName} settings`}
-                >
-                  <div
-                    id={contentId}
-                    className="phase-settings__cards"
-                    hidden={collapsed}
-                  >
-                    <section
-                      className="phase-settings__card phase-settings__card--basic"
-                      aria-labelledby={`phase-${phase.key}-basic-title`}
-                    >
-                      <div className="phase-settings__card-heading">
-                        <h3 id={`phase-${phase.key}-basic-title`}>
-                          Basic settings
-                        </h3>
-                        <p>Name and timing for the selected phase.</p>
-                      </div>
-                      <div className="form-grid phase-settings__basic">
-                        <Field label={`${fallbackName} name`} hint="Optional.">
-                          <input
-                            value={phase.name}
-                            onChange={(event) => {
-                              editor.updatePhase(phase.key, {
-                                name: event.target.value,
-                              });
-                            }}
-                          />
-                        </Field>
-                        <Field
-                          label={`Phase ${String(index + 1)} duration in minutes`}
-                          error={errors[`phase:${phase.key}:duration`]}
-                        >
-                          <input
-                            ref={(node) => {
-                              if (node === null)
-                                phaseDurationInputs.current.delete(phase.key);
-                              else
-                                phaseDurationInputs.current.set(
-                                  phase.key,
-                                  node,
-                                );
-                            }}
-                            inputMode="decimal"
-                            type="text"
-                            value={phase.durationMinutes}
-                            onChange={(event) => {
-                              setDurationError(
-                                `phase:${phase.key}:duration`,
-                                false,
-                              );
-                              editor.updatePhase(phase.key, {
-                                durationMinutes: event.target.value,
-                              });
-                            }}
-                            onBlur={() => {
-                              setDurationError(
-                                `phase:${phase.key}:duration`,
-                                !editor.commitPhaseDuration(phase.key),
-                              );
-                            }}
-                            onKeyDown={(event) => {
-                              if (
-                                event.key !== 'ArrowUp' &&
-                                event.key !== 'ArrowDown'
-                              )
-                                return;
-                              event.preventDefault();
-                              setDurationError(
-                                `phase:${phase.key}:duration`,
-                                !editor.stepPhaseDuration(
-                                  phase.key,
-                                  event.key === 'ArrowUp' ? 1 : -1,
-                                ),
-                              );
-                            }}
-                          />
-                        </Field>
-                        <Select
-                          label={`Phase ${String(index + 1)} type`}
-                          value={phase.type}
-                          onChange={(event) => {
-                            editor.updatePhase(phase.key, {
-                              type:
-                                event.target.value === 'break'
-                                  ? 'break'
-                                  : 'focus',
-                            });
-                          }}
-                        >
-                          <option value="focus">Focus</option>
-                          <option value="break">Break</option>
-                        </Select>
-                      </div>
-                    </section>
-                    <section
-                      className="phase-settings__card phase-settings__card--environment phase-settings__environment"
-                      aria-labelledby={`phase-${phase.key}-environment-title`}
-                    >
-                      <div className="phase-settings__card-heading">
-                        <h3 id={`phase-${phase.key}-environment-title`}>
-                          Environment settings
-                        </h3>
-                        <p>
-                          Choose the visual and ambient mood for this phase.
-                        </p>
-                      </div>
-                      <div className="phase-settings__environment-grid">
-                        <AssetPicker
-                          label="Background image"
-                          kind="image"
-                          assets={assets}
-                          value={phase.backgroundAsset}
-                          onChange={(backgroundAsset) => {
-                            editor.updatePhase(phase.key, { backgroundAsset });
-                          }}
-                          onUpload={onUploadAsset}
-                          onSynchronizeUpload={onSynchronizeAssetUpload}
-                        />
-                        <Field
-                          label="Background color"
-                          hint="Optional CSS color."
-                        >
-                          <input
-                            value={phase.backgroundColor}
-                            placeholder="#18342b"
-                            onChange={(event) => {
-                              editor.updatePhase(phase.key, {
-                                backgroundColor: event.target.value,
-                              });
-                            }}
-                          />
-                        </Field>
-                        <AssetPicker
-                          label="Ambient audio"
-                          kind="audio"
-                          assets={assets}
-                          value={phase.audioAsset}
-                          onChange={(audioAsset) => {
-                            editor.updatePhase(phase.key, { audioAsset });
-                          }}
-                          onUpload={onUploadAsset}
-                          onSynchronizeUpload={onSynchronizeAssetUpload}
-                        />
-                        {editor.draft.rewardDice.enabled ? (
-                          <div className="phase-settings__reward-toggle">
-                            <Switch
-                              label={`Reward after Phase ${String(index + 1)}`}
-                              displayLabel={`Reward after Phase ${String(index + 1)}`}
-                              description="Roll Reward Dice when this phase completes."
-                              checked={editor.rewardAfterPhaseKeys.includes(
-                                phase.key,
-                              )}
-                              onChange={() => {
-                                editor.toggleRewardAfterPhase(phase.key);
-                              }}
-                            />
-                          </div>
-                        ) : null}
-                      </div>
-                    </section>
-                  </div>
-                </section>
-              );
-            })()}
-        <div className="visually-hidden" aria-live="polite">
-          <span key={phaseAnnouncement.id}>{phaseAnnouncement.message}</span>
-        </div>
-      </section>
+              · {editor.draft.rewardDice.enabled ? 'Enabled' : 'Disabled'}
+            </span>
+          </Tabs.Trigger>
+        </Tabs.List>
 
-      <div
-        id="editor-panel-reward"
-        role="tabpanel"
-        aria-labelledby="editor-tab-reward"
-        hidden={editorSection !== 'reward'}
-      >
-        <RewardDiceEditor
-          assets={assets}
-          onUploadAsset={onUploadAsset}
-          onSynchronizeAssetUpload={onSynchronizeAssetUpload}
-          draft={editor.draft.rewardDice}
-          errors={errors}
-          onEnabledChange={(enabled) => {
-            editor.setRewardEnabled(enabled);
-          }}
-          onScheduleModeChange={(scheduleMode) => {
-            editor.setRewardScheduleMode(scheduleMode);
-          }}
-          onTriggerPhaseTypeChange={(triggerPhaseType) => {
-            editor.setRewardTriggerPhaseType(triggerPhaseType);
-          }}
-          onFrequencyChange={(frequency) => {
-            editor.setRewardFrequency(frequency);
-          }}
-          onRerollsChange={(rerolls) => {
-            editor.setRewardRerolls(rerolls);
-          }}
-          onSideChange={(key, side) => {
-            editor.updateRewardSide(key, side);
-          }}
-          onBonusDurationChange={(sideKey, durationMinutes) => {
-            setDurationError(`reward:${sideKey}:bonus:duration`, false);
-            const bonusPhase = editor.draft.rewardDice.sides.find(
-              ({ key }) => key === sideKey,
-            )?.bonusPhase;
-            if (bonusPhase !== undefined) {
-              editor.updateRewardSide(sideKey, {
-                bonusPhase: { ...bonusPhase, durationMinutes },
-              });
-            }
-          }}
-          onBonusDurationCommit={(sideKey) => {
-            setDurationError(
-              `reward:${sideKey}:bonus:duration`,
-              !editor.commitBonusDuration(sideKey),
-            );
-          }}
-          onBonusDurationStep={(sideKey, direction) => {
-            setDurationError(
-              `reward:${sideKey}:bonus:duration`,
-              !editor.stepBonusDuration(sideKey, direction),
-            );
-          }}
-          onAddSide={() => {
-            editor.addRewardSide();
-          }}
-          onRemoveSide={(key) => {
-            editor.removeRewardSide(key);
-          }}
-        />
-      </div>
+        <Tabs.Content
+          value="phases"
+          forceMount
+          asChild
+          id="editor-panel-phases"
+          aria-labelledby="editor-tab-phases"
+          hidden={editorSection !== 'phases'}
+        >
+          <section className="phase-editor">
+            <div className="section-heading">
+              <div>
+                <h2 id="phases-title">Phases</h2>
+                <p>Run from top to bottom.</p>
+              </div>
+            </div>
+            <div className="phase-sequence-layout">
+              <div className="phase-sequence__add">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    editor.addPhase();
+                  }}
+                >
+                  <Icon name="plus" size="1.25rem" />
+                  <span>Add phase</span>
+                </Button>
+              </div>
+              <ol
+                ref={phaseListRef}
+                className="phase-sequence"
+                aria-label="Phase sequence"
+              >
+                {editor.draft.phases.map((phase, index) => {
+                  const fallbackName = `Phase ${String(index + 1)}`;
+                  const displayName = phase.name.trim() || fallbackName;
+                  const hasRewardMarker =
+                    editor.draft.rewardDice.enabled &&
+                    editor.rewardAfterPhaseKeys.includes(phase.key);
+                  const accessibleName = `Select ${fallbackName}${
+                    displayName === fallbackName ? '' : `: ${displayName}`
+                  } · ${phase.type === 'focus' ? 'Focus' : 'Break'} · ${
+                    phase.durationMinutes
+                  } min${hasRewardMarker ? ' · Reward after this phase' : ''}`;
+                  const thumbnailAsset = resolvePhaseImage(
+                    phase.backgroundAsset,
+                    assets,
+                  );
+                  return (
+                    <Fragment key={phase.key}>
+                      {dropGapIndex === index ? (
+                        <li
+                          className="phase-drop-indicator"
+                          data-testid="phase-drop-indicator"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <li
+                        className="phase-sequence__entry phase-sequence__card"
+                        data-selected={
+                          phase.key === selectedPhaseKey || undefined
+                        }
+                        data-dragging={
+                          phaseDrag.activePhaseKey === phase.key || undefined
+                        }
+                        ref={(node) => {
+                          phaseDrag.registerPhase(phase.key, node);
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="phase-drag-handle"
+                          tabIndex={-1}
+                          aria-label={`Drag ${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`}
+                          title={`Drag ${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`}
+                          {...phaseDrag.getHandleProps(phase.key)}
+                        >
+                          <Icon name="dragHandle" size="1.25rem" />
+                        </button>
+                        <button
+                          ref={(node) => {
+                            if (node === null)
+                              phaseTabs.current.delete(phase.key);
+                            else phaseTabs.current.set(phase.key, node);
+                          }}
+                          type="button"
+                          className="phase-sequence__item"
+                          aria-label={accessibleName}
+                          aria-pressed={phase.key === selectedPhaseKey}
+                          tabIndex={phase.key === selectedPhaseKey ? 0 : -1}
+                          onClick={() => {
+                            setSelectedPhaseKey(phase.key);
+                          }}
+                          onKeyDown={(event) => {
+                            handlePhaseTabKey(event, phase.key);
+                          }}
+                        >
+                          <span
+                            className="phase-sequence__thumbnail"
+                            data-testid="phase-thumbnail"
+                            aria-hidden="true"
+                          >
+                            {thumbnailAsset === undefined ? (
+                              <span
+                                className="phase-sequence__thumbnail-fallback"
+                                style={
+                                  phase.backgroundColor.trim()
+                                    ? {
+                                        backgroundColor:
+                                          phase.backgroundColor.trim(),
+                                      }
+                                    : undefined
+                                }
+                              />
+                            ) : (
+                              <AssetPreview
+                                asset={thumbnailAsset}
+                                loadBlob={loadAssetBlob}
+                                createObjectUrl={createObjectUrl}
+                                revokeObjectUrl={revokeObjectUrl}
+                              />
+                            )}
+                          </span>
+                          <span className="phase-sequence__type">
+                            {String(index + 1).padStart(2, '0')} ·{' '}
+                            {phase.type === 'focus' ? 'Focus' : 'Break'}
+                          </span>
+                          <strong>{displayName}</strong>
+                          <small className="phase-sequence__duration">
+                            {phase.durationMinutes} min
+                          </small>
+                          {hasRewardMarker ? (
+                            <span
+                              className="phase-sequence__reward-marker"
+                              title="Reward after this phase"
+                              aria-label="Reward after this phase"
+                            >
+                              <Icon name="reward" size="1rem" />
+                            </span>
+                          ) : null}
+                        </button>
+                        {renderPhaseActions(
+                          phase,
+                          index,
+                          fallbackName,
+                          displayName,
+                        )}
+                      </li>
+                    </Fragment>
+                  );
+                })}
+                {dropGapIndex === editor.draft.phases.length ? (
+                  <li
+                    className="phase-drop-indicator"
+                    data-testid="phase-drop-indicator"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </ol>
+            </div>
+            {selectedPhase === undefined ? null : (
+              <PhaseEnvironmentPreview
+                phaseName={selectedPhase.name}
+                phasePosition={selectedPhaseIndex + 1}
+                totalPhases={editor.draft.phases.length}
+                phaseType={selectedPhase.type}
+                durationMinutes={selectedPhase.durationMinutes}
+                backgroundColor={selectedPhase.backgroundColor}
+                backgroundAsset={selectedPhase.backgroundAsset}
+                audioAsset={selectedPhase.audioAsset}
+                assets={assets}
+                loadBlob={loadAssetBlob}
+                createObjectUrl={createObjectUrl}
+                revokeObjectUrl={revokeObjectUrl}
+              />
+            )}
+            {selectedPhase === undefined
+              ? null
+              : (() => {
+                  const phase = selectedPhase;
+                  const index = selectedPhaseIndex;
+                  const fallbackName = `Phase ${String(index + 1)}`;
+                  const displayName = phase.name.trim() || fallbackName;
+                  const collapsed = collapsedPhaseKeys.has(phase.key);
+                  const contentId = `phase-${phase.key}-content`;
+                  return (
+                    <section
+                      className="phase-settings"
+                      aria-label={`${displayName} settings`}
+                    >
+                      <div
+                        id={contentId}
+                        className="phase-settings__cards"
+                        hidden={collapsed}
+                      >
+                        <section
+                          className="phase-settings__card phase-settings__card--basic"
+                          aria-labelledby={`phase-${phase.key}-basic-title`}
+                        >
+                          <div className="phase-settings__card-heading">
+                            <h3 id={`phase-${phase.key}-basic-title`}>
+                              Basic settings
+                            </h3>
+                            <p>Name and timing for the selected phase.</p>
+                          </div>
+                          <div className="form-grid phase-settings__basic">
+                            <Field
+                              label={`${fallbackName} name`}
+                              hint="Optional."
+                            >
+                              <input
+                                value={phase.name}
+                                onChange={(event) => {
+                                  editor.updatePhase(phase.key, {
+                                    name: event.target.value,
+                                  });
+                                }}
+                              />
+                            </Field>
+                            <Field
+                              label={`Phase ${String(index + 1)} duration in minutes`}
+                              error={errors[`phase:${phase.key}:duration`]}
+                            >
+                              <input
+                                ref={(node) => {
+                                  if (node === null)
+                                    phaseDurationInputs.current.delete(
+                                      phase.key,
+                                    );
+                                  else
+                                    phaseDurationInputs.current.set(
+                                      phase.key,
+                                      node,
+                                    );
+                                }}
+                                inputMode="decimal"
+                                type="text"
+                                value={phase.durationMinutes}
+                                onChange={(event) => {
+                                  setDurationError(
+                                    `phase:${phase.key}:duration`,
+                                    false,
+                                  );
+                                  editor.updatePhase(phase.key, {
+                                    durationMinutes: event.target.value,
+                                  });
+                                }}
+                                onBlur={() => {
+                                  setDurationError(
+                                    `phase:${phase.key}:duration`,
+                                    !editor.commitPhaseDuration(phase.key),
+                                  );
+                                }}
+                                onKeyDown={(event) => {
+                                  if (
+                                    event.key !== 'ArrowUp' &&
+                                    event.key !== 'ArrowDown'
+                                  )
+                                    return;
+                                  event.preventDefault();
+                                  setDurationError(
+                                    `phase:${phase.key}:duration`,
+                                    !editor.stepPhaseDuration(
+                                      phase.key,
+                                      event.key === 'ArrowUp' ? 1 : -1,
+                                    ),
+                                  );
+                                }}
+                              />
+                            </Field>
+                            <Select
+                              label={`Phase ${String(index + 1)} type`}
+                              value={phase.type}
+                              onChange={(event) => {
+                                editor.updatePhase(phase.key, {
+                                  type:
+                                    event.target.value === 'break'
+                                      ? 'break'
+                                      : 'focus',
+                                });
+                              }}
+                            >
+                              <option value="focus">Focus</option>
+                              <option value="break">Break</option>
+                            </Select>
+                          </div>
+                        </section>
+                        <section
+                          className="phase-settings__card phase-settings__card--environment phase-settings__environment"
+                          aria-labelledby={`phase-${phase.key}-environment-title`}
+                        >
+                          <div className="phase-settings__card-heading">
+                            <h3 id={`phase-${phase.key}-environment-title`}>
+                              Environment settings
+                            </h3>
+                            <p>
+                              Choose the visual and ambient mood for this phase.
+                            </p>
+                          </div>
+                          <div className="phase-settings__environment-grid">
+                            <AssetPicker
+                              label="Background image"
+                              kind="image"
+                              assets={assets}
+                              value={phase.backgroundAsset}
+                              onChange={(backgroundAsset) => {
+                                editor.updatePhase(phase.key, {
+                                  backgroundAsset,
+                                });
+                              }}
+                              onUpload={onUploadAsset}
+                              onSynchronizeUpload={onSynchronizeAssetUpload}
+                            />
+                            <Field
+                              label="Background color"
+                              hint="Optional CSS color."
+                            >
+                              <input
+                                value={phase.backgroundColor}
+                                placeholder="#18342b"
+                                onChange={(event) => {
+                                  editor.updatePhase(phase.key, {
+                                    backgroundColor: event.target.value,
+                                  });
+                                }}
+                              />
+                            </Field>
+                            <AssetPicker
+                              label="Ambient audio"
+                              kind="audio"
+                              assets={assets}
+                              value={phase.audioAsset}
+                              onChange={(audioAsset) => {
+                                editor.updatePhase(phase.key, { audioAsset });
+                              }}
+                              onUpload={onUploadAsset}
+                              onSynchronizeUpload={onSynchronizeAssetUpload}
+                            />
+                            {editor.draft.rewardDice.enabled ? (
+                              <div className="phase-settings__reward-toggle">
+                                <Switch
+                                  label={`Reward after Phase ${String(index + 1)}`}
+                                  displayLabel={`Reward after Phase ${String(index + 1)}`}
+                                  description="Roll Reward Dice when this phase completes."
+                                  checked={editor.rewardAfterPhaseKeys.includes(
+                                    phase.key,
+                                  )}
+                                  onChange={() => {
+                                    editor.toggleRewardAfterPhase(phase.key);
+                                  }}
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+                        </section>
+                      </div>
+                    </section>
+                  );
+                })()}
+            <div className="visually-hidden" aria-live="polite">
+              <span key={phaseAnnouncement.id}>
+                {phaseAnnouncement.message}
+              </span>
+            </div>
+          </section>
+        </Tabs.Content>
+
+        <Tabs.Content
+          value="reward"
+          forceMount
+          id="editor-panel-reward"
+          aria-labelledby="editor-tab-reward"
+          hidden={editorSection !== 'reward'}
+        >
+          <RewardDiceEditor
+            assets={assets}
+            onUploadAsset={onUploadAsset}
+            onSynchronizeAssetUpload={onSynchronizeAssetUpload}
+            draft={editor.draft.rewardDice}
+            errors={errors}
+            onEnabledChange={(enabled) => {
+              editor.setRewardEnabled(enabled);
+            }}
+            onScheduleModeChange={(scheduleMode) => {
+              editor.setRewardScheduleMode(scheduleMode);
+            }}
+            onTriggerPhaseTypeChange={(triggerPhaseType) => {
+              editor.setRewardTriggerPhaseType(triggerPhaseType);
+            }}
+            onFrequencyChange={(frequency) => {
+              editor.setRewardFrequency(frequency);
+            }}
+            onRerollsChange={(rerolls) => {
+              editor.setRewardRerolls(rerolls);
+            }}
+            onSideChange={(key, side) => {
+              editor.updateRewardSide(key, side);
+            }}
+            onBonusDurationChange={(sideKey, durationMinutes) => {
+              setDurationError(`reward:${sideKey}:bonus:duration`, false);
+              const bonusPhase = editor.draft.rewardDice.sides.find(
+                ({ key }) => key === sideKey,
+              )?.bonusPhase;
+              if (bonusPhase !== undefined) {
+                editor.updateRewardSide(sideKey, {
+                  bonusPhase: { ...bonusPhase, durationMinutes },
+                });
+              }
+            }}
+            onBonusDurationCommit={(sideKey) => {
+              setDurationError(
+                `reward:${sideKey}:bonus:duration`,
+                !editor.commitBonusDuration(sideKey),
+              );
+            }}
+            onBonusDurationStep={(sideKey, direction) => {
+              setDurationError(
+                `reward:${sideKey}:bonus:duration`,
+                !editor.stepBonusDuration(sideKey, direction),
+              );
+            }}
+            onAddSide={() => {
+              editor.addRewardSide();
+            }}
+            onRemoveSide={(key) => {
+              editor.removeRewardSide(key);
+            }}
+          />
+        </Tabs.Content>
+      </Tabs.Root>
     </form>
   );
 }

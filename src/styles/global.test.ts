@@ -554,6 +554,11 @@ describe('visual foundation', () => {
     expect(declarationsFor('.editor-section-tabs')).toContain(
       'border-bottom: 1px solid var(--color-border);',
     );
+    const editorTabsRoot = declarationsFor('.workflow-editor__tabs-root');
+    expect(editorTabsRoot).toContain('display: flex;');
+    expect(editorTabsRoot).toContain('flex-direction: column;');
+    expect(editorTabsRoot).toContain('gap: var(--space-3);');
+    expect(editorTabsRoot).toContain('min-width: 0;');
     expect(declarationsFor('.settings-group')).toContain(
       'background: var(--color-surface);',
     );

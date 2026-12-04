@@ -2160,6 +2160,13 @@ textarea {
   border: 0;
 }
 
+.workflow-editor__tabs-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .editor-section-tabs {
   display: flex;
   gap: var(--space-5);

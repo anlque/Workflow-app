@@ -887,14 +887,23 @@ describe('WorkflowEditor', () => {
     const reward = screen.getByRole('tab', { name: 'Reward Dice' });
     expect(within(reward).getByText('· Enabled')).toBeVisible();
     expect(phases).toHaveAttribute('aria-selected', 'true');
+    expect(phases).toHaveAttribute('data-state', 'active');
 
     phases.focus();
     await user.keyboard('{ArrowRight}');
     expect(reward).toHaveFocus();
     expect(reward).toHaveAttribute('aria-selected', 'true');
     expect(document.getElementById('editor-panel-phases')).not.toBeVisible();
+    expect(document.getElementById('editor-panel-phases')).toHaveAttribute(
+      'data-state',
+      'inactive',
+    );
     expect(screen.getByRole('tabpanel', { name: 'Reward Dice' })).toBeVisible();
 
+    await user.keyboard('{Home}');
+    expect(phases).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(reward).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
     expect(phases).toHaveFocus();
     expect(name).toHaveValue('Unsaved ritual');
