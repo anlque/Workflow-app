@@ -45,6 +45,10 @@ import { WorkflowStudioOverlay } from './WorkflowStudioOverlay';
 import { useFocusDocumentTitle } from './useFocusDocumentTitle';
 import { useFocusSpaceShortcut } from './useFocusSpaceShortcut';
 
+type FocusPhaseColorStyle = CSSProperties & {
+  '--focus-phase-color': string;
+};
+
 const LazyWorkflowStudio = lazy(() => import('./LazyWorkflowStudio'));
 
 function FocusHeader({ children }: Readonly<{ children: ReactNode }>) {
@@ -336,6 +340,9 @@ export function FocusApp({
   } else {
     const session = projection.session;
     const segment = getActiveSessionSegment(session);
+    const phaseColorStyle: FocusPhaseColorStyle = {
+      '--focus-phase-color': segment.environment.backgroundColor ?? '#183128',
+    };
     focusSurface = {
       header: (
         <FocusHeader>
@@ -471,12 +478,7 @@ export function FocusApp({
                 ? 'image'
                 : 'color'
             }
-            style={
-              {
-                '--focus-phase-color':
-                  segment.environment.backgroundColor ?? '#183128',
-              } as CSSProperties
-            }
+            style={phaseColorStyle}
           >
             <ActiveSessionView
               session={session}

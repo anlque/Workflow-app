@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 import { describe, expect, test } from 'vitest';
 
@@ -6,6 +6,64 @@ const stylesheet = readFileSync(
   new URL('./global.css', import.meta.url),
   'utf8',
 );
+
+type CssSource = Readonly<{ path: string; css: string }>;
+
+const externalCustomProperties = new Set([
+  // Runtime values supplied by React presentation components.
+  '--focus-background-blur',
+  '--focus-background-brightness',
+  '--focus-phase-color',
+  '--icon-size',
+  '--settings-theme-preview',
+  // Radix positioning contract supplied by DropdownMenu.
+  '--radix-dropdown-menu-trigger-width',
+  // Tailwind theme variables supplied by the build pipeline.
+  '--radius-sm',
+  '--radius-md',
+]);
+
+function collectCssSources(directory: URL): CssSource[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const url = new URL(
+      entry.name + (entry.isDirectory() ? '/' : ''),
+      directory,
+    );
+    if (entry.isDirectory()) return collectCssSources(url);
+    if (!entry.name.endsWith('.css')) return [];
+    return [{ path: url.pathname, css: readFileSync(url, 'utf8') }];
+  });
+}
+
+function findUnresolvedCustomProperties(sources: readonly CssSource[]) {
+  const executableSources = sources.map(({ path, css }) => ({
+    path,
+    css: css.replace(/\/\*[\s\S]*?\*\//gu, ''),
+  }));
+  const declared = new Set(
+    executableSources.flatMap(({ css }) =>
+      [...css.matchAll(/(--[\w-]+)\s*:/gu)].flatMap((match) =>
+        match[1] === undefined ? [] : [match[1]],
+      ),
+    ),
+  );
+
+  return executableSources.flatMap(({ path, css }) =>
+    [...css.matchAll(/var\(\s*(--[\w-]+)\s*(,)?/gu)].flatMap((match) => {
+      const property = match[1];
+      const hasFallback = match[2] === ',';
+      if (
+        property === undefined ||
+        hasFallback ||
+        declared.has(property) ||
+        externalCustomProperties.has(property)
+      ) {
+        return [];
+      }
+      return [`${path}:${property}`];
+    }),
+  );
+}
 
 function declarationsFor(selector: string) {
   const normalize = (value: string) => value.replace(/\s+/gu, ' ').trim();
@@ -126,9 +184,63 @@ const darkPalette = {
 };
 
 describe('visual foundation', () => {
+  test('resolves every source CSS custom property or documents its external owner', () => {
+    expect(
+      findUnresolvedCustomProperties(
+        collectCssSources(new URL('../', import.meta.url)),
+      ),
+    ).toEqual([]);
+    expect(
+      findUnresolvedCustomProperties([
+        {
+          path: 'fixture.css',
+          css: '.fixture { color: var(--unknown-token); }',
+        },
+      ]),
+    ).toEqual(['fixture.css:--unknown-token']);
+  });
+
+  test('ignores block comments while preserving live uses and fallbacks', () => {
+    expect(
+      findUnresolvedCustomProperties([
+        {
+          path: 'commented-declaration.css',
+          css: '/* :root { --ghost-token: red; } */ .live { color: var(--ghost-token); }',
+        },
+      ]),
+    ).toEqual(['commented-declaration.css:--ghost-token']);
+    expect(
+      findUnresolvedCustomProperties([
+        {
+          path: 'commented-use.css',
+          css: '/* .ghost { color: var(--ghost-token); } */',
+        },
+      ]),
+    ).toEqual([]);
+    expect(
+      findUnresolvedCustomProperties([
+        {
+          path: 'fallback.css',
+          css: '.live { color: var(--ghost-token, currentColor); }',
+        },
+      ]),
+    ).toEqual([]);
+  });
   test('maps the approved light and dark Figma variables exactly', () => {
     expect(variablesFor(':root')).toMatchObject(lightPalette);
     expect(variablesFor(":root[data-theme='dark']")).toMatchObject(darkPalette);
+  });
+
+  test('keeps canonical focus-ring and layer ordering tokens', () => {
+    const root = variablesFor(':root');
+    expect(root).toMatchObject({
+      '--focus-ring-width': '3px',
+      '--focus-ring-offset': '2px',
+      '--z-navigation': '10',
+      '--z-sticky': '15',
+      '--z-overlay': '20',
+      '--z-dialog': '30',
+    });
   });
 
   test('keeps semantic text and indicators above required contrast', () => {
@@ -382,7 +494,7 @@ describe('visual foundation', () => {
       'display: inline-flex;',
     );
     expect(declarationsFor('.workflow-studio-shell__mode-indicator')).toContain(
-      'background: var(--color-surface-soft);',
+      'background: var(--color-surface-muted);',
     );
     expect(stylesheet).toMatch(
       /@media \(max-width: 52rem\)[\s\S]*?\.workflow-studio-shell\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\);/u,

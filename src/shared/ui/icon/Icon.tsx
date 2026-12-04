@@ -61,6 +61,10 @@ export type IconProps = Readonly<{
   className?: string;
 }>;
 
+type IconStyle = CSSProperties & {
+  '--icon-size': string;
+};
+
 type IconPath = Readonly<
   Pick<
     SVGProps<SVGPathElement>,
@@ -636,9 +640,9 @@ const iconPaths: Readonly<Record<IconName, readonly IconPath[]>> = {
 };
 
 export function Icon({ name, size = 24, className }: IconProps) {
-  const style = {
+  const style: IconStyle = {
     '--icon-size': typeof size === 'number' ? String(size) + 'px' : size,
-  } as CSSProperties;
+  };
 
   return (
     <svg

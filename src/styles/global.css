@@ -27,6 +27,8 @@
   --color-reward-foreground: #814d0f;
   --color-primary-mint: #e4f2ea;
   --color-focus-ring: #4a7aff;
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
   --color-focus-subtle: #c7d5fa;
   --color-reward-subtle: #fff7ee;
   --color-danger-surface: #fff4f1;
@@ -53,6 +55,7 @@
   --control-height: 2.75rem;
   --control-height-compact: 2.5rem;
   --z-navigation: 10;
+  --z-sticky: 15;
   --z-overlay: 20;
   --z-dialog: 30;
   --motion-duration-fast: 120ms;
@@ -308,7 +311,6 @@ body {
   align-items: center;
   gap: 0.625rem;
   color: #f5faf7;
-  font-family: var(--font-family-heading);
   font-size: 1.5rem;
   font-weight: 700;
   text-shadow: 0 1px 12px rgb(0 0 0 / 35%);
@@ -1335,14 +1337,14 @@ textarea {
   height: 3.75rem;
   overflow: hidden;
   place-items: center;
-  background: var(--color-surface-soft);
+  background: var(--color-surface-muted);
   border-radius: var(--radius-control);
 }
 
 .workflow-list__thumbnail--fallback {
   background: linear-gradient(
     135deg,
-    var(--color-surface-soft),
+    var(--color-surface-muted),
     var(--color-chrome)
   );
   border: 1px solid var(--color-border);
@@ -2970,7 +2972,7 @@ textarea {
 
 .asset-library__search input {
   width: 100%;
-  min-height: var(--control-height-md);
+  min-height: var(--control-height);
   padding: 0.625rem 0.75rem;
   color: var(--color-ink);
   background: var(--color-surface);
@@ -3947,7 +3949,7 @@ textarea {
   gap: var(--space-2);
   padding: 0 var(--space-3);
   color: var(--color-ink);
-  background: var(--color-surface-soft);
+  background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   font-weight: 700;
@@ -4238,7 +4240,7 @@ textarea {
   font-size: var(--font-size-caption);
   line-height: 1.25;
   text-align: center;
-  background: var(--color-surface-soft);
+  background: var(--color-surface-muted);
   border-radius: 999px;
 }
 

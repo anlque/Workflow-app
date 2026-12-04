@@ -19,6 +19,14 @@ export type SettingsPageProps = Readonly<{
 
 type Operation = 'preferences' | 'export-settings' | 'import-settings';
 
+type ThemePreviewStyle = CSSProperties & {
+  '--settings-theme-preview': `url('${string}')`;
+};
+
+function themePreviewStyle(image: string): ThemePreviewStyle {
+  return { '--settings-theme-preview': `url('${image}')` };
+}
+
 const themeOptions = [
   {
     value: 'system',
@@ -245,11 +253,7 @@ export function SettingsPage({
                   <label
                     key={option.value}
                     className={`settings-theme-option settings-theme-option--${option.value}`}
-                    style={
-                      {
-                        '--settings-theme-preview': `url('${option.image}')`,
-                      } as CSSProperties
-                    }
+                    style={themePreviewStyle(option.image)}
                   >
                     <input
                       type="radio"

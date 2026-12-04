@@ -21,6 +21,19 @@ export type FocusEnvironmentProps = Readonly<{
   releaseAssetUrl(url: string): void;
 }>;
 
+type FocusBackdropStyle = CSSProperties & {
+  '--focus-background-blur': `${number}px`;
+  '--focus-background-brightness': `${number}%`;
+};
+
+function pixels(value: number): `${number}px` {
+  return `${String(value)}px` as `${number}px`;
+}
+
+function percent(value: number): `${number}%` {
+  return `${String(value)}%` as `${number}%`;
+}
+
 function useAssetUrl(
   id: AssetId | undefined,
   load: (id: AssetId) => Promise<string | null>,
@@ -89,6 +102,11 @@ export function FocusEnvironment({
     volume,
     ...(deviceChanges === undefined ? {} : { deviceChanges }),
   });
+  const backdropStyle: FocusBackdropStyle = {
+    backgroundColor: environment.backgroundColor,
+    '--focus-background-blur': pixels(backgroundBlurPx),
+    '--focus-background-brightness': percent(backgroundBrightnessPercent),
+  };
 
   return (
     <>
@@ -100,13 +118,7 @@ export function FocusEnvironment({
         <div
           className="focus-environment__backdrop"
           data-testid="focus-environment-backdrop"
-          style={
-            {
-              backgroundColor: environment.backgroundColor,
-              '--focus-background-blur': `${String(backgroundBlurPx)}px`,
-              '--focus-background-brightness': `${String(backgroundBrightnessPercent)}%`,
-            } as CSSProperties
-          }
+          style={backdropStyle}
         >
           {image.url === null ? null : <img src={image.url} alt="" />}
         </div>
