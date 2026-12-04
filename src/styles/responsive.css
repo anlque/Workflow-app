@@ -1,0 +1,279 @@
+@media (max-width: 75rem) {
+  .asset-library__toolbar {
+    margin-right: 0;
+  }
+
+  .asset-library__workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asset-library__details {
+    position: static;
+    width: auto;
+  }
+}
+
+@media (max-width: 56rem) {
+  .asset-library__toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 52rem) {
+  .asset-list--images {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+
+  .asset-item--audio,
+  .settings-appearance-grid,
+  .settings-appearance-primary,
+  .settings-appearance-ranges,
+  .settings-audio-row,
+  .settings-audio-row--switch-only,
+  .settings-application-grid,
+  .settings-bottom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-audio-row__icon {
+    display: none;
+  }
+
+  .asset-audio-row__select {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asset-item--audio > .asset-item__actions,
+  .settings-audio-row > .switch-control {
+    justify-content: flex-start;
+  }
+
+  .workflow-studio-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-studio-shell__sidebar {
+    position: static;
+    min-height: 0;
+    height: auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .workflow-studio-shell__workflow-switcher {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .workflow-studio-shell__navigation {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .workflow-studio-shell__navigation {
+    width: 100%;
+  }
+
+  .workflow-studio-shell__workspace-label {
+    display: none;
+  }
+
+  .workflow-studio-shell__tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .workflow-studio-shell__tabs .tab {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .workflow-studio-shell__count {
+    margin-left: 0;
+  }
+
+  .workflow-list__item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-list__thumbnail,
+  .workflow-list__thumbnail .asset-preview__image {
+    height: 8rem;
+  }
+
+  .workflow-list__content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-list__metadata {
+    grid-column: 1;
+  }
+
+  .workflow-list__actions {
+    justify-content: flex-start;
+  }
+
+  .workflow-list__overflow {
+    position: static;
+    grid-column: 1 / -1;
+    width: 100%;
+    box-shadow: none;
+  }
+
+  .workflow-library__header,
+  .workflow-library__toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .workflow-library__toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-library__page-actions,
+  .workflow-library__sort,
+  .workflow-library__sort > .field {
+    width: 100%;
+  }
+
+  .workflow-library__sort {
+    justify-content: space-between;
+  }
+
+  .workflow-library__page-actions .button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 34rem) {
+  .quick-reward-side {
+    grid-template-columns: minmax(3.5rem, 0.45fr) minmax(0, 1.5fr);
+  }
+
+  .quick-reward-side__icon-field,
+  .quick-reward-side__title-field,
+  .quick-reward-side__weight-field,
+  .quick-reward-side > .button {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .workflow-studio-shell__top-bar {
+    min-height: 0;
+    align-items: stretch;
+    flex-direction: column;
+    padding: var(--space-3);
+  }
+
+  .workflow-studio-shell__top-bar-controls,
+  .workflow-editor-chrome__actions,
+  .workflow-editor-chrome__status,
+  .workflow-editor-chrome__mode,
+  .workflow-studio-shell__top-bar-controls .button {
+    width: 100%;
+  }
+
+  .workflow-studio-shell__top-bar-controls,
+  .workflow-editor-chrome__actions,
+  .workflow-editor-chrome__status,
+  .workflow-editor-chrome__mode {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .workflow-studio-shell__content {
+    padding: var(--space-4);
+  }
+
+  .app-header,
+  .side-panel-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .app-header .button,
+  .side-panel-header .button {
+    width: 100%;
+  }
+
+  .side-panel-header__close {
+    margin-left: 0;
+  }
+
+  .side-panel-header {
+    align-items: center;
+    flex-direction: row;
+  }
+
+  .side-panel-header .side-panel-header__close {
+    width: var(--control-height);
+    margin-left: auto;
+  }
+
+  .workflow-studio {
+    width: min(100% - 1rem, 76rem);
+    padding-top: 1rem;
+  }
+
+  .tab-panel {
+    padding: 1rem;
+  }
+}
+
+.workflow-studio-shell__content:has(
+  #panel-workflows .workflow-workspace__editor:not([hidden])
+) {
+  padding-top: var(--space-3);
+}
+
+@media (max-width: 34rem) {
+  .editor-header,
+  .section-heading,
+  .phase-item__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .phase-item__actions {
+    justify-content: flex-start;
+  }
+
+  .editor-header__save {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .editor-header__save .button {
+    width: 100%;
+  }
+}
+
+:root[data-reduced-motion='reduce'] *,
+:root[data-reduced-motion='reduce'] *::before,
+:root[data-reduced-motion='reduce'] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-app__content:has(.active-session[data-transitioning='true']) {
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

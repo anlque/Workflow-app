@@ -2,10 +2,35 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import { describe, expect, test } from 'vitest';
 
-const stylesheet = readFileSync(
-  new URL('./global.css', import.meta.url),
-  'utf8',
-);
+const globalStylesheetUrl = new URL('./global.css', import.meta.url);
+const importPattern = /@import\s+(['"])([^'"]+)\1\s*;/gu;
+
+function resolveStylesheet(
+  entry: URL,
+  imported = new Set<string>(),
+  visiting = new Set<string>([entry.href]),
+): string {
+  return readFileSync(entry, 'utf8').replace(
+    importPattern,
+    (_statement, _quote: string, specifier: string) => {
+      if (!specifier.startsWith('.')) return '';
+      const importedUrl = new URL(specifier, entry);
+      if (visiting.has(importedUrl.href)) {
+        throw new Error(`Circular CSS import: ${importedUrl.pathname}`);
+      }
+      if (imported.has(importedUrl.href)) {
+        throw new Error(`Duplicate CSS import: ${importedUrl.pathname}`);
+      }
+      imported.add(importedUrl.href);
+      visiting.add(importedUrl.href);
+      const resolved = resolveStylesheet(importedUrl, imported, visiting);
+      visiting.delete(importedUrl.href);
+      return resolved;
+    },
+  );
+}
+
+const stylesheet = resolveStylesheet(globalStylesheetUrl);
 
 type CssSource = Readonly<{ path: string; css: string }>;
 
@@ -68,7 +93,9 @@ function findUnresolvedCustomProperties(sources: readonly CssSource[]) {
 function declarationsFor(selector: string) {
   const normalize = (value: string) => value.replace(/\s+/gu, ' ').trim();
   const target = normalize(selector);
-  const source = stylesheet.replace(/@import\s+[^;]+;/gu, '');
+  const source = stylesheet
+    .replace(/\/\*[\s\S]*?\*\//gu, '')
+    .replace(/@import\s+[^;]+;/gu, '');
   const bodies = [...source.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
     .filter((match) => match[1]?.split(',').map(normalize).includes(target))
     .map((match) => match[2] ?? '');
@@ -184,6 +211,35 @@ const darkPalette = {
 };
 
 describe('visual foundation', () => {
+  test('keeps global.css as the ordered, cycle-free stylesheet aggregator', () => {
+    const aggregator = readFileSync(globalStylesheetUrl, 'utf8');
+    const imports = [...aggregator.matchAll(importPattern)].map(
+      (match) => match[2],
+    );
+    expect(imports).toEqual([
+      'tailwindcss',
+      './tokens.css',
+      './base.css',
+      './focus.css',
+      './shared-ui.css',
+      './workflow-studio.css',
+      './side-panel-shell.css',
+      './focus-responsive.css',
+      './side-panel.css',
+      './responsive.css',
+    ]);
+    expect(aggregator.trimStart().startsWith("@import 'tailwindcss';")).toBe(
+      true,
+    );
+    expect(() => resolveStylesheet(globalStylesheetUrl)).not.toThrow();
+    expect(
+      aggregator
+        .replace(importPattern, '')
+        .replace(/\/\*[\s\S]*?\*\//gu, '')
+        .trim(),
+    ).toBe('');
+  });
+
   test('resolves every source CSS custom property or documents its external owner', () => {
     expect(
       findUnresolvedCustomProperties(

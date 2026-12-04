@@ -38,11 +38,13 @@ A new panel inside an existing React document is not a new extension surface.
 | Generic Chrome capability                  | `src/platform/` when reusable and business-independent   |
 | Surface-only browser lifecycle             | narrow adapter in `src/app/`                             |
 | Manifest permission/action                 | `wxt.config.ts`                                          |
-| Shared visual tokens                       | `src/styles/global.css` / Shared UI                      |
+| Shared visual tokens                       | `src/styles/tokens.css` through the `global.css` aggregator / Shared UI |
 | Built URL fixture                          | `tests/e2e/extensionFixture.ts`                          |
 
-WXT entrypoints remain thin adapters. They import global styles and delegate to
-one `src/app` bootstrap; they never coordinate feature use cases.
+WXT entrypoints remain thin adapters. They all import the ordered
+`src/styles/global.css` aggregator and delegate to one `src/app` bootstrap; they
+never coordinate feature use cases. Surface-specific CSS imports and CSS code
+splitting are outside this recipe's current architecture.
 
 ## Ordered Steps
 

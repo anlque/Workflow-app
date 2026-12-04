@@ -214,9 +214,15 @@ Typical examples include:
 - reset styles
 - typography
 
-Current component styling uses semantic class names and is consolidated in
-`src/styles/global.css`. Feature-specific styles may move beside their owning
-feature when doing so improves ownership without fragmenting the design system.
+Current component styling uses semantic class names. `src/styles/global.css` is
+the ordered aggregator imported by all extension entrypoints; tokens, base
+rules, shared primitives, Focus, Workflow Studio, Side Panel shell, Focus
+responsive, Side Panel and late responsive rules have separate ownership files
+in this directory. The split shell and responsive files preserve established
+cascade order without making Focus depend on Side Panel ownership.
+Per-entrypoint loading and CSS code splitting are not currently used.
+Feature-specific styles may move beside their owning feature when doing so
+improves ownership without fragmenting the design system.
 
 ---
 

@@ -1,0 +1,57 @@
+@media (max-width: 52rem) {
+  .focus-app-surface {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .focus-header {
+    position: relative;
+    align-items: stretch;
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  .focus-header__brand {
+    align-self: flex-start;
+  }
+
+  .focus-app__utility-actions {
+    align-self: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .focus-app__utility-actions > * {
+    flex: 0 0 auto;
+  }
+
+  .focus-app--empty {
+    padding: 1rem;
+  }
+
+  .focus-app {
+    min-height: 0;
+    height: 100%;
+    overflow: auto;
+  }
+
+  .focus-app__content {
+    width: min(calc(100% - 1rem), 34rem);
+    aspect-ratio: auto;
+    padding: clamp(1rem, 5vw, 2rem);
+    border-radius: var(--radius-surface);
+  }
+
+  .dialog--reward {
+    width: min(calc(100vw - 1rem), 34rem);
+    min-height: 0;
+    max-height: calc(100dvh - 1rem);
+    padding: clamp(1rem, 5vw, 2rem);
+    border-radius: var(--radius-surface);
+  }
+
+  .session-countdown {
+    font-size: clamp(3rem, 22vw, 5rem);
+  }
+}

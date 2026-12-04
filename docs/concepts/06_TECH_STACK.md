@@ -381,12 +381,17 @@ Replacing React must not require changes to Domain or Application logic.
 
 ### Purpose
 
-Semantic CSS classes in `src/styles/global.css` provide the current component
-styling system. CSS Custom Properties provide reusable design tokens and support
-dynamic values that are not known at build time. Tailwind CSS supplies the
-configured build pipeline and generated base layers; utility classes may be used
-when they improve clarity, but they are not the current ownership model for
-component styles.
+Semantic CSS classes under `src/styles/` provide the current component styling
+system. `global.css` is the ordered aggregator imported by every extension
+document; tokens, base rules, shared primitives and surface-owned styles live in
+separate ownership files. Side Panel shell and Focus responsive rules remain
+separate files where required to preserve cascade order without crossing surface
+ownership. CSS Custom Properties provide reusable design tokens and support
+dynamic values that are not known at build time. Tailwind CSS
+supplies the configured build pipeline and generated base layers; utility
+classes may be used when they improve clarity, but they are not the current
+ownership model for component styles. Per-entrypoint CSS loading and CSS code
+splitting are not part of the current setup.
 
 Together they enable:
 

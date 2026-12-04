@@ -1,0 +1,10 @@
+.side-panel-app {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 1rem;
+  overflow-x: hidden;
+}
