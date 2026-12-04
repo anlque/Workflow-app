@@ -190,7 +190,13 @@ describe('WorkflowStudio', () => {
     });
     await user.click(trigger);
     const switcher = screen.getByRole('menu', { name: 'Choose workflow' });
-    expect(switcher.parentElement).toBe(document.body);
+    expect(
+      switcher.closest('[data-radix-popper-content-wrapper]')?.parentElement,
+    ).toBe(document.body);
+    expect(switcher).toHaveAttribute('data-side');
+    expect(
+      within(switcher).getByPlaceholderText('Search workflows'),
+    ).toHaveFocus();
     expect(within(switcher).getByText('Quick setup')).toBeVisible();
     expect(within(switcher).getByText('Detailed setup')).toBeVisible();
     await user.keyboard('{ArrowDown}');
@@ -223,6 +229,40 @@ describe('WorkflowStudio', () => {
         screen.getByRole('button', { name: 'Switch workflow' }),
       ).toHaveFocus();
     });
+  });
+
+  test('dismisses the Workflow switcher on outside interaction and restores trigger focus', async () => {
+    const user = userEvent.setup();
+    const workflow = createWorkflow({
+      id: 'outside-dismissal',
+      name: 'Outside dismissal',
+      phases: [{ type: 'focus', durationSeconds: 60, environment: {} }],
+    });
+    render(
+      <WorkflowStudio
+        dependencies={dependencies({
+          load: () =>
+            Promise.resolve({
+              workflows: [workflow],
+              assets: [],
+              settings: {
+                ...defaultSettings,
+                lastSelectedWorkflowId: workflow.id,
+              },
+            }),
+        })}
+      />,
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Switch workflow',
+    });
+    await user.click(trigger);
+    expect(screen.getByRole('menu', { name: 'Choose workflow' })).toBeVisible();
+
+    await user.click(document.body);
+
+    expect(screen.queryByRole('menu', { name: 'Choose workflow' })).toBeNull();
+    expect(trigger).toHaveFocus();
   });
 
   test('keeps a dirty Detailed workflow selected on Stay and restores switcher focus', async () => {

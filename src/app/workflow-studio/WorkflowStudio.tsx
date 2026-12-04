@@ -1,3 +1,4 @@
+import * as Popover from '@radix-ui/react-popover';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
   useEffect,
@@ -6,7 +7,6 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import {
   type Asset,
@@ -173,8 +173,8 @@ export function WorkflowStudio({
   const [workflowSearch, setWorkflowSearch] = useState('');
   const duplicatePending = useRef(false);
   const focusNavigationPending = useRef(false);
-  const workflowSwitcherRef = useRef<HTMLDivElement>(null);
-  const workflowSwitcherMenuRef = useRef<HTMLDivElement>(null);
+  const workflowSwitcherTriggerRef = useRef<HTMLButtonElement>(null);
+  const workflowSwitcherSearchRef = useRef<HTMLInputElement>(null);
   const pendingNavigationFocus = useRef<(() => void) | null>(null);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const pendingRoleTransform = useRef<AssetReferenceTransform | undefined>(
@@ -281,31 +281,6 @@ export function WorkflowStudio({
     };
   }, [detailedDirty, quickDirty]);
 
-  useEffect(() => {
-    if (!workflowSwitcherOpen) return undefined;
-    const pointer = (event: PointerEvent) => {
-      if (
-        !workflowSwitcherRef.current?.contains(event.target as Node) &&
-        !workflowSwitcherMenuRef.current?.contains(event.target as Node)
-      ) {
-        setWorkflowSwitcherOpen(false);
-      }
-    };
-    const key = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setWorkflowSwitcherOpen(false);
-      workflowSwitcherRef.current
-        ?.querySelector<HTMLButtonElement>('[aria-label="Switch workflow"]')
-        ?.focus();
-    };
-    document.addEventListener('pointerdown', pointer);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', pointer);
-      document.removeEventListener('keydown', key);
-    };
-  }, [workflowSwitcherOpen]);
-
   function navigate(action: () => void, restoreFocus?: () => void): void {
     if (quickDirty || detailedDirty) {
       pendingNavigationFocus.current = restoreFocus ?? null;
@@ -317,9 +292,7 @@ export function WorkflowStudio({
 
   function focusWorkflowSwitcher(): void {
     queueMicrotask(() => {
-      workflowSwitcherRef.current
-        ?.querySelector<HTMLButtonElement>('[aria-label="Switch workflow"]')
-        ?.focus();
+      workflowSwitcherTriggerRef.current?.focus();
     });
   }
 
@@ -441,104 +414,103 @@ export function WorkflowStudio({
         assetCount={snapshot.assets.length}
         railContext={
           editorContext ? (
-            <div className="workflow-switcher" ref={workflowSwitcherRef}>
-              <Button
-                className="workflow-studio-shell__workflow-switcher"
-                variant="secondary"
-                aria-label="Switch workflow"
-                aria-haspopup="menu"
-                aria-expanded={workflowSwitcherOpen}
-                onClick={() => {
-                  setWorkflowSwitcherOpen((value) => !value);
-                }}
-              >
-                <span>
-                  <strong>{studioContext.title}</strong>
-                  <small>Switch workflow</small>
-                </span>
-                <Icon name="arrowDown" size={16} />
-              </Button>
-              {workflowSwitcherOpen
-                ? createPortal(
-                    <div
-                      aria-label="Choose workflow"
-                      className="workflow-switcher__menu workflow-switcher__menu--portal"
-                      ref={workflowSwitcherMenuRef}
-                      role="menu"
-                      style={{
-                        left:
-                          workflowSwitcherRef.current?.getBoundingClientRect()
-                            .left ?? 0,
-                        top:
-                          workflowSwitcherRef.current?.getBoundingClientRect()
-                            .bottom ?? 0,
-                      }}
-                      onKeyDown={handleWorkflowMenuKey}
-                    >
-                      <label className="workflow-switcher__search">
-                        <span className="visually-hidden">
-                          Search workflows
-                        </span>
-                        <Icon name="search" size={16} />
-                        <input
-                          autoFocus
-                          placeholder="Search workflows"
-                          value={workflowSearch}
-                          onChange={(event) => {
-                            setWorkflowSearch(event.target.value);
-                          }}
-                        />
-                      </label>
-                      {(['quick', 'detailed'] as const).map((mode) => {
-                        const values = snapshot.workflows.filter(
-                          (workflow) =>
-                            workflow.mode === mode &&
-                            workflow.name
-                              .toLocaleLowerCase()
-                              .includes(
-                                workflowSearch.trim().toLocaleLowerCase(),
-                              ),
-                        );
-                        return values.length === 0 ? null : (
-                          <div className="workflow-switcher__group" key={mode}>
-                            <p>
-                              {mode === 'quick'
-                                ? 'Quick setup'
-                                : 'Detailed setup'}
-                            </p>
-                            {values.map((workflow) => (
-                              <button
-                                type="button"
-                                role="menuitemradio"
-                                aria-checked={
-                                  workflow.id === selectedWorkflowId
-                                }
-                                key={workflow.id}
-                                onClick={() => {
-                                  setWorkflowSwitcherOpen(false);
-                                  navigate(() => {
-                                    setQuickDirty(false);
-                                    setDetailedDirty(false);
-                                    setNewWorkflowId(null);
-                                    setSelectedWorkflowId(workflow.id);
-                                    focusWorkflowSwitcher();
-                                  }, focusWorkflowSwitcher);
-                                }}
-                              >
-                                <span>{workflow.name}</span>
-                                {workflow.id === selectedWorkflowId ? (
-                                  <Icon name="check" size={15} />
-                                ) : null}
-                              </button>
-                            ))}
-                          </div>
-                        );
-                      })}
-                    </div>,
-                    document.body,
-                  )
-                : null}
-            </div>
+            <Popover.Root
+              open={workflowSwitcherOpen}
+              onOpenChange={setWorkflowSwitcherOpen}
+            >
+              <div className="workflow-switcher">
+                <Popover.Trigger asChild>
+                  <Button
+                    ref={workflowSwitcherTriggerRef}
+                    className="workflow-studio-shell__workflow-switcher"
+                    variant="secondary"
+                    aria-label="Switch workflow"
+                    aria-haspopup="menu"
+                  >
+                    <span>
+                      <strong>{studioContext.title}</strong>
+                      <small>Switch workflow</small>
+                    </span>
+                    <Icon name="arrowDown" size={16} />
+                  </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    aria-label="Choose workflow"
+                    className="workflow-switcher__menu workflow-switcher__menu--portal"
+                    role="menu"
+                    align="start"
+                    sideOffset={8}
+                    collisionPadding={16}
+                    onOpenAutoFocus={(event) => {
+                      event.preventDefault();
+                      workflowSwitcherSearchRef.current?.focus();
+                    }}
+                    onCloseAutoFocus={(event) => {
+                      event.preventDefault();
+                      workflowSwitcherTriggerRef.current?.focus();
+                    }}
+                    onKeyDown={handleWorkflowMenuKey}
+                  >
+                    <label className="workflow-switcher__search">
+                      <span className="visually-hidden">Search workflows</span>
+                      <Icon name="search" size={16} />
+                      <input
+                        ref={workflowSwitcherSearchRef}
+                        placeholder="Search workflows"
+                        value={workflowSearch}
+                        onChange={(event) => {
+                          setWorkflowSearch(event.target.value);
+                        }}
+                      />
+                    </label>
+                    {(['quick', 'detailed'] as const).map((mode) => {
+                      const values = snapshot.workflows.filter(
+                        (workflow) =>
+                          workflow.mode === mode &&
+                          workflow.name
+                            .toLocaleLowerCase()
+                            .includes(
+                              workflowSearch.trim().toLocaleLowerCase(),
+                            ),
+                      );
+                      return values.length === 0 ? null : (
+                        <div className="workflow-switcher__group" key={mode}>
+                          <p>
+                            {mode === 'quick'
+                              ? 'Quick setup'
+                              : 'Detailed setup'}
+                          </p>
+                          {values.map((workflow) => (
+                            <button
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={workflow.id === selectedWorkflowId}
+                              key={workflow.id}
+                              onClick={() => {
+                                setWorkflowSwitcherOpen(false);
+                                navigate(() => {
+                                  setQuickDirty(false);
+                                  setDetailedDirty(false);
+                                  setNewWorkflowId(null);
+                                  setSelectedWorkflowId(workflow.id);
+                                  focusWorkflowSwitcher();
+                                }, focusWorkflowSwitcher);
+                              }}
+                            >
+                              <span>{workflow.name}</span>
+                              {workflow.id === selectedWorkflowId ? (
+                                <Icon name="check" size={15} />
+                              ) : null}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </Popover.Content>
+                </Popover.Portal>
+              </div>
+            </Popover.Root>
           ) : null
         }
         topBar={

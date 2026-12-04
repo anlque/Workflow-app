@@ -1,12 +1,5 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-} from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 
 import { Button, Icon } from '@/shared';
 
@@ -52,9 +45,7 @@ export function AssetPicker({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const uploadPending = useRef(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const menuId = useId();
   const directAssets = assets.filter((asset) => asset.kind === kind);
   const roleAssets = directAssets.flatMap((asset) =>
     asset.role === undefined ? [] : [{ asset, role: asset.role }],
@@ -83,53 +74,6 @@ export function AssetPicker({
     kind === 'image'
       ? 'image/png,image/jpeg,image/webp'
       : 'audio/mpeg,audio/ogg,audio/wav';
-
-  useEffect(() => {
-    if (!open) return undefined;
-    queueMicrotask(() => {
-      rootRef.current
-        ?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')
-        ?.focus();
-    });
-    const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setOpen(false);
-      rootRef.current
-        ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
-        ?.focus();
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [open]);
-
-  function handleMenuKey(event: ReactKeyboardEvent<HTMLDivElement>): void {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>(
-        '[role^="menuitem"]:not(:disabled)',
-      ),
-    );
-    if (items.length === 0) return;
-    event.preventDefault();
-    const current = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : event.key === 'ArrowDown'
-            ? (current + 1 + items.length) % items.length
-            : (current - 1 + items.length) % items.length;
-    items[next]?.focus();
-  }
 
   async function synchronize(): Promise<void> {
     if (onSynchronizeUpload === undefined) return;
@@ -168,110 +112,89 @@ export function AssetPicker({
   }
 
   return (
-    <div className="asset-picker" ref={rootRef}>
+    <div className="asset-picker">
       <span className="field__label">{visibleLabel ?? label}</span>
-      <Button
-        type="button"
-        variant="secondary"
-        className="asset-picker__trigger"
-        value={selectedToken}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => {
-          setOpen((value) => !value);
-        }}
-      >
-        <span>
-          {value === undefined
-            ? 'None'
-            : value.type === 'direct'
-              ? (directAssets.find(({ id }) => id === value.assetId)?.name ??
-                'Unavailable asset')
-              : `${value.role}${unavailableRole === undefined ? '' : ' — unavailable'}`}
-        </span>
-        <Icon name="arrowDown" size={14} />
-      </Button>
-      {open ? (
-        <div
-          className="asset-picker__menu"
-          id={menuId}
-          role="menu"
-          onKeyDown={handleMenuKey}
-        >
-          <button
+      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+        <DropdownMenu.Trigger asChild>
+          <Button
             type="button"
-            role="menuitemradio"
-            aria-checked={value === undefined}
-            onClick={() => {
-              onChange(undefined);
-              setOpen(false);
-              rootRef.current
-                ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
-                ?.focus();
-            }}
+            variant="secondary"
+            className="asset-picker__trigger"
+            value={selectedToken}
+            aria-label={label}
           >
-            None
-          </button>
-          <p className="asset-picker__group-label">Choose Asset directly</p>
-          {directAssets.map((asset) => (
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={selectedToken === `direct:${asset.id}`}
-              key={asset.id}
-              onClick={() => {
-                onChange({ type: 'direct', assetId: asset.id });
-                setOpen(false);
-                rootRef.current
-                  ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
-                  ?.focus();
+            <span>
+              {value === undefined
+                ? 'None'
+                : value.type === 'direct'
+                  ? (directAssets.find(({ id }) => id === value.assetId)
+                      ?.name ?? 'Unavailable asset')
+                  : `${value.role}${unavailableRole === undefined ? '' : ' — unavailable'}`}
+            </span>
+            <Icon name="arrowDown" size={14} />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            className="asset-picker__menu"
+            align="start"
+            sideOffset={4}
+            collisionPadding={16}
+          >
+            <DropdownMenu.RadioGroup
+              value={selectedToken === '' ? 'none' : selectedToken}
+              onValueChange={(token) => {
+                onChange(token === 'none' ? undefined : options.get(token));
               }}
             >
-              {asset.name}
-            </button>
-          ))}
-          <p className="asset-picker__group-label">Follow Role</p>
-          {roleAssets.map(({ asset, role }) => (
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={selectedToken === `role:${assetRoleKey(role)}`}
-              key={asset.id}
-              onClick={() => {
-                onChange({ type: 'role', role });
-                setOpen(false);
-                rootRef.current
-                  ?.querySelector<HTMLButtonElement>('.asset-picker__trigger')
-                  ?.focus();
-              }}
-            >
-              {role} — {asset.name}
-            </button>
-          ))}
-          {unavailableRole === undefined ? null : (
-            <button type="button" role="menuitemradio" aria-checked disabled>
-              {unavailableRole} — unavailable
-            </button>
-          )}
-          {onUpload === undefined ||
-          onSynchronizeUpload === undefined ? null : (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={uploadState !== 'idle'}
-              onClick={() => inputRef.current?.click()}
-            >
-              {uploadState === 'committing'
-                ? 'Adding…'
-                : uploadState === 'synchronizing'
-                  ? 'Refreshing…'
-                  : `Upload new ${kind}…`}
-            </button>
-          )}
-        </div>
-      ) : null}
+              <DropdownMenu.RadioItem value="none">None</DropdownMenu.RadioItem>
+              <DropdownMenu.Label className="asset-picker__group-label">
+                Choose Asset directly
+              </DropdownMenu.Label>
+              {directAssets.map((asset) => (
+                <DropdownMenu.RadioItem
+                  value={`direct:${asset.id}`}
+                  key={asset.id}
+                >
+                  {asset.name}
+                </DropdownMenu.RadioItem>
+              ))}
+              <DropdownMenu.Label className="asset-picker__group-label">
+                Follow Role
+              </DropdownMenu.Label>
+              {roleAssets.map(({ asset, role }) => (
+                <DropdownMenu.RadioItem
+                  value={`role:${assetRoleKey(role)}`}
+                  key={asset.id}
+                >
+                  {role} — {asset.name}
+                </DropdownMenu.RadioItem>
+              ))}
+              {unavailableRole === undefined ? null : (
+                <DropdownMenu.RadioItem value={selectedToken} disabled>
+                  {unavailableRole} — unavailable
+                </DropdownMenu.RadioItem>
+              )}
+            </DropdownMenu.RadioGroup>
+            {onUpload === undefined ||
+            onSynchronizeUpload === undefined ? null : (
+              <DropdownMenu.Item
+                disabled={uploadState !== 'idle'}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  inputRef.current?.click();
+                }}
+              >
+                {uploadState === 'committing'
+                  ? 'Adding…'
+                  : uploadState === 'synchronizing'
+                    ? 'Refreshing…'
+                    : `Upload new ${kind}…`}
+              </DropdownMenu.Item>
+            )}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
       {onUpload === undefined || onSynchronizeUpload === undefined ? null : (
         <div className="asset-picker__upload asset-picker__upload--hidden">
           <input

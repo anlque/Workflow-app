@@ -50,12 +50,35 @@ describe('AssetPicker', () => {
 
     expect(screen.queryByRole('combobox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Background image' }));
-    expect(screen.getByRole('menu')).toBeVisible();
+    const menu = screen.getByRole('menu');
+    expect(menu).toBeVisible();
+    expect(
+      menu.closest('[data-radix-popper-content-wrapper]')?.parentElement,
+    ).toBe(document.body);
+    expect(menu).toHaveAttribute('data-side');
     expect(screen.getByText('Upload new image…')).toBeVisible();
     expect(screen.getByLabelText('Upload image')).toHaveAttribute(
       'tabindex',
       '-1',
     );
+  });
+
+  test('closes a normal selection and restores focus to its trigger', async () => {
+    const user = userEvent.setup();
+    render(
+      <AssetPicker
+        label="Background"
+        kind="image"
+        assets={[image]}
+        onChange={() => undefined}
+      />,
+    );
+    const trigger = screen.getByRole('button', { name: 'Background' });
+    await user.click(trigger);
+    await user.click(screen.getByRole('menuitemradio', { name: 'Forest' }));
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
   });
 
   test('supports Arrow, Home and End navigation across picker actions', async () => {
@@ -79,6 +102,9 @@ describe('AssetPicker', () => {
     expect(screen.getByRole('menuitemradio', { name: 'None' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitemradio', { name: 'Forest' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Background' })).toHaveFocus();
   });
   test('shows only Assets matching the requested semantic kind', async () => {
     const user = userEvent.setup();
@@ -207,9 +233,12 @@ describe('AssetPicker', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Background' }));
-    expect(
-      screen.getByRole('menuitemradio', { name: 'Hero scene — unavailable' }),
-    ).toBeVisible();
+    const unavailable = screen.getByRole('menuitemradio', {
+      name: 'Hero scene — unavailable',
+    });
+    expect(unavailable).toBeVisible();
+    expect(unavailable).toHaveAttribute('aria-disabled', 'true');
+    expect(unavailable).toHaveAttribute('aria-checked', 'true');
   });
 
   test.each([
@@ -256,10 +285,18 @@ describe('AssetPicker', () => {
     const input = screen.getByLabelText('Upload image');
     const file = new File(['image'], 'forest.png', { type: 'image/png' });
 
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Background image' }),
+    );
     fireEvent.change(input, { target: { files: [file] } });
     fireEvent.change(input, { target: { files: [file] } });
     expect(upload).toHaveBeenCalledTimes(1);
     expect(input).toBeDisabled();
+    expect(screen.getByRole('menu')).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Adding…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     finish(image);
     await waitFor(() => {

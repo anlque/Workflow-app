@@ -900,6 +900,17 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
   await focus.getByLabel('Phase 1 duration in minutes').fill('0.5');
   await focus.getByRole('button', { name: 'Save workflow' }).click();
   await expect(focus.getByRole('status')).toHaveText('Workflow saved');
+  const workflowSwitcher = focus.getByRole('button', {
+    name: 'Switch workflow',
+  });
+  await workflowSwitcher.click();
+  await expect(
+    focus
+      .getByRole('menu', { name: 'Choose workflow' })
+      .getByRole('textbox', { name: 'Search workflows' }),
+  ).toBeFocused();
+  await focus.keyboard.press('Escape');
+  await expect(workflowSwitcher).toBeFocused();
   await focus.getByRole('tab', { name: 'Workflows' }).click();
   await focus
     .getByRole('button', { name: 'More actions for Embedded focus' })

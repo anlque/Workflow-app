@@ -3070,12 +3070,10 @@ textarea {
 }
 
 .asset-picker__menu {
-  position: absolute;
   z-index: var(--z-dialog);
-  inset-block-start: calc(100% + var(--space-1));
-  inset-inline: 0;
   display: grid;
   gap: 0.125rem;
+  width: var(--radix-dropdown-menu-trigger-width);
   max-block-size: min(22rem, 60vh);
   padding: var(--space-2);
   overflow: auto;
@@ -3086,7 +3084,7 @@ textarea {
   box-shadow: var(--elevation-raised);
 }
 
-.asset-picker__menu button {
+.asset-picker__menu [role^='menuitem'] {
   min-block-size: var(--control-height-compact);
   padding: var(--space-2);
   color: inherit;
@@ -3096,9 +3094,8 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-.asset-picker__menu button:hover,
-.asset-picker__menu button:focus-visible,
-.asset-picker__menu button[aria-checked='true'] {
+.asset-picker__menu [role^='menuitem'][data-highlighted],
+.asset-picker__menu [role^='menuitem'][aria-checked='true'] {
   background: var(--color-accent-soft);
 }
 
@@ -4139,8 +4136,7 @@ textarea {
 }
 
 .workflow-switcher__menu--portal {
-  position: fixed;
-  margin-top: var(--space-2);
+  z-index: var(--z-dialog);
 }
 
 .workflow-switcher__menu button,
