@@ -523,10 +523,8 @@ export function WorkflowEditor({
         }}
       >
         <Tabs.List className="editor-section-tabs" aria-label="Editor">
-          <Tabs.Trigger value="phases" id="editor-tab-phases">
-            Phases
-          </Tabs.Trigger>
-          <Tabs.Trigger value="reward" id="editor-tab-reward">
+          <Tabs.Trigger value="phases">Phases</Tabs.Trigger>
+          <Tabs.Trigger value="reward">
             <span>Reward Dice</span>
             <span
               className="editor-section-tabs__reward-status"
@@ -541,11 +539,9 @@ export function WorkflowEditor({
           value="phases"
           forceMount
           asChild
-          id="editor-panel-phases"
-          aria-labelledby="editor-tab-phases"
           hidden={editorSection !== 'phases'}
         >
-          <section className="phase-editor">
+          <section className="phase-editor editor-panel--phases">
             <div className="section-heading">
               <div>
                 <h2 id="phases-title">Phases</h2>
@@ -906,8 +902,7 @@ export function WorkflowEditor({
         <Tabs.Content
           value="reward"
           forceMount
-          id="editor-panel-reward"
-          aria-labelledby="editor-tab-reward"
+          className="editor-panel--reward"
           hidden={editorSection !== 'reward'}
         >
           <RewardDiceEditor

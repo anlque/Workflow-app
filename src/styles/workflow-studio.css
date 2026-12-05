@@ -3214,7 +3214,7 @@
   padding: 0;
 }
 
-#panel-workflows:has(.workflow-workspace__editor:not([hidden])) {
+.tab-panel--workflows:has(.workflow-workspace__editor:not([hidden])) {
   margin-top: 0;
 }
 

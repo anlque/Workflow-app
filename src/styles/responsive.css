@@ -227,7 +227,7 @@
 }
 
 .workflow-studio-shell__content:has(
-  #panel-workflows .workflow-workspace__editor:not([hidden])
+  .tab-panel--workflows .workflow-workspace__editor:not([hidden])
 ) {
   padding-top: var(--space-3);
 }

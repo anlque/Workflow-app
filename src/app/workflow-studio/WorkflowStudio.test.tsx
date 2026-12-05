@@ -2108,6 +2108,13 @@ describe('WorkflowStudio', () => {
     expect(workflowsTab).toHaveAttribute('aria-selected', 'true');
     expect(workflowsTab).toHaveAttribute('data-state', 'active');
     expect(screen.getByRole('tabpanel', { name: 'Workflows' })).toBeVisible();
+    for (const tab of screen.getAllByRole('tab')) {
+      const panelId = tab.getAttribute('aria-controls');
+      expect(panelId).not.toBeNull();
+      const panel = document.getElementById(panelId ?? '');
+      expect(panel).toHaveAttribute('role', 'tabpanel');
+      expect(panel).toHaveAttribute('aria-labelledby', tab.id);
+    }
 
     workflowsTab.focus();
     await user.keyboard('{ArrowDown}');
@@ -2118,13 +2125,11 @@ describe('WorkflowStudio', () => {
       'true',
     );
     expect(screen.getByRole('tabpanel', { name: 'Assets' })).toBeVisible();
-    expect(document.getElementById('panel-workflows')).toHaveAttribute(
-      'data-state',
-      'inactive',
+    const workflowsPanel = document.getElementById(
+      workflowsTab.getAttribute('aria-controls') ?? '',
     );
-    expect(document.getElementById('panel-workflows')).toHaveAttribute(
-      'hidden',
-    );
+    expect(workflowsPanel).toHaveAttribute('data-state', 'inactive');
+    expect(workflowsPanel).toHaveAttribute('hidden');
     await user.keyboard('{End}');
     expect(screen.getByRole('tab', { name: 'Settings' })).toHaveFocus();
     await user.keyboard('{Home}');

@@ -888,16 +888,23 @@ describe('WorkflowEditor', () => {
     expect(within(reward).getByText('· Enabled')).toBeVisible();
     expect(phases).toHaveAttribute('aria-selected', 'true');
     expect(phases).toHaveAttribute('data-state', 'active');
+    for (const tab of screen.getAllByRole('tab')) {
+      const panelId = tab.getAttribute('aria-controls');
+      expect(panelId).not.toBeNull();
+      const panel = document.getElementById(panelId ?? '');
+      expect(panel).toHaveAttribute('role', 'tabpanel');
+      expect(panel).toHaveAttribute('aria-labelledby', tab.id);
+    }
 
     phases.focus();
     await user.keyboard('{ArrowRight}');
     expect(reward).toHaveFocus();
     expect(reward).toHaveAttribute('aria-selected', 'true');
-    expect(document.getElementById('editor-panel-phases')).not.toBeVisible();
-    expect(document.getElementById('editor-panel-phases')).toHaveAttribute(
-      'data-state',
-      'inactive',
+    const phasesPanel = document.getElementById(
+      phases.getAttribute('aria-controls') ?? '',
     );
+    expect(phasesPanel).not.toBeVisible();
+    expect(phasesPanel).toHaveAttribute('data-state', 'inactive');
     expect(screen.getByRole('tabpanel', { name: 'Reward Dice' })).toBeVisible();
 
     await user.keyboard('{Home}');

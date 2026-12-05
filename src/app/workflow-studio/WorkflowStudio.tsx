@@ -581,7 +581,6 @@ export function WorkflowStudio({
                     if (node === null) tabRefs.current.delete(tab);
                     else tabRefs.current.set(tab, node);
                   }}
-                  id={`tab-${tab}`}
                   className="tab"
                   aria-label={label}
                   onPointerDown={(event) => {
@@ -645,11 +644,9 @@ export function WorkflowStudio({
           value="workflows"
           forceMount
           asChild
-          id="panel-workflows"
-          aria-labelledby="tab-workflows"
           hidden={activeTab !== 'workflows'}
         >
-          <section className="tab-panel">
+          <section className="tab-panel tab-panel--workflows">
             <div className="workflow-workspace">
               <aside
                 className="workflow-workspace__library"
@@ -913,8 +910,6 @@ export function WorkflowStudio({
           value="assets"
           forceMount
           asChild
-          id="panel-assets"
-          aria-labelledby="tab-assets"
           hidden={activeTab !== 'assets'}
         >
           <section className="tab-panel">
@@ -976,8 +971,6 @@ export function WorkflowStudio({
           value="settings"
           forceMount
           asChild
-          id="panel-settings"
-          aria-labelledby="tab-settings"
           hidden={activeTab !== 'settings'}
         >
           <section className="tab-panel">

@@ -462,7 +462,8 @@ test('Settings uses the approved cards and keeps Workflow packages in the librar
   for (const name of ['Appearance', 'Audio', 'Controls', 'Application data']) {
     await expect(page.getByRole('group', { name })).toBeVisible();
   }
-  const settingsPanel = page.locator('#panel-settings');
+  const settingsPanel = page.getByRole('tabpanel', { name: 'Settings' });
+  await expect(settingsPanel).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Export workflow' }),
