@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Icon } from '@/shared';
+import { Button, PauseIcon, PlayIcon } from '@/shared';
 
 import type { Asset, AssetId } from '../domain/Asset';
 
@@ -88,6 +88,7 @@ export function AssetPreview({
     }
   };
   if (audioPresentation === 'compact') {
+    const PlaybackIcon = playing ? PauseIcon : PlayIcon;
     return (
       <>
         <audio
@@ -126,7 +127,7 @@ export function AssetPreview({
             });
           }}
         >
-          <Icon name={playing ? 'pause' : 'play'} size={16} />
+          <PlaybackIcon size={16} />
         </Button>
       </>
     );

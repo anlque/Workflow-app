@@ -15,7 +15,16 @@ import {
   type AssetPickerUpload,
   type AssetPickerUploadSynchronization,
 } from '@/features/assets/studio';
-import { Button, Field, Icon, Select, Switch } from '@/shared';
+import {
+  Button,
+  Field,
+  Select,
+  Switch,
+  MoreIcon,
+  PlusIcon,
+  DragHandleIcon,
+  RewardIcon,
+} from '@/shared';
 
 import type { CreateWorkflowInput, Workflow } from '../domain/Workflow';
 import type { AssetReference } from '../domain/Environment';
@@ -348,7 +357,7 @@ export function WorkflowEditor({
               }}
               aria-label={`More actions for ${contextualName}`}
             >
-              <Icon name="more" size="1.25rem" />
+              <MoreIcon size="1.25rem" />
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -556,7 +565,7 @@ export function WorkflowEditor({
                     editor.addPhase();
                   }}
                 >
-                  <Icon name="plus" size="1.25rem" />
+                  <PlusIcon size="1.25rem" />
                   <span>Add phase</span>
                 </Button>
               </div>
@@ -609,7 +618,7 @@ export function WorkflowEditor({
                           title={`Drag ${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`}
                           {...phaseDrag.getHandleProps(phase.key)}
                         >
-                          <Icon name="dragHandle" size="1.25rem" />
+                          <DragHandleIcon size="1.25rem" />
                         </button>
                         <button
                           ref={(node) => {
@@ -669,7 +678,7 @@ export function WorkflowEditor({
                               title="Reward after this phase"
                               aria-label="Reward after this phase"
                             >
-                              <Icon name="reward" size="1rem" />
+                              <RewardIcon size="1rem" />
                             </span>
                           ) : null}
                         </button>

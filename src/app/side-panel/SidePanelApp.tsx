@@ -9,7 +9,7 @@ import {
   type SessionPhaseTarget,
   type SessionProjectionClient,
 } from '@/features/session';
-import { Button, Icon } from '@/shared';
+import { Button, CloseIcon } from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
 
@@ -137,12 +137,12 @@ export function SidePanelApp({
           variant="quiet"
           aria-label="Close side panel"
           pending={closing}
-          pendingLabel={<Icon name="close" />}
+          pendingLabel={<CloseIcon />}
           onClick={() => {
             void closePanel();
           }}
         >
-          <Icon name="close" />
+          <CloseIcon />
         </Button>
       </header>
       {closeError === null ? null : (

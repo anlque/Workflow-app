@@ -21,7 +21,16 @@ import {
 import { AssetLibrary, AssetPreview } from '@/features/assets/studio';
 import type { Settings } from '@/features/settings';
 import { SettingsPage } from '@/features/settings/studio';
-import { Button, Dialog, Icon } from '@/shared';
+import {
+  Button,
+  Dialog,
+  ArrowDownIcon,
+  SearchIcon,
+  CheckIcon,
+  DuplicateIcon,
+  StoredIcon,
+  EnterIcon,
+} from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
 import {
@@ -425,7 +434,7 @@ export function WorkflowStudio({
                       <strong>{studioContext.title}</strong>
                       <small>Switch workflow</small>
                     </span>
-                    <Icon name="arrowDown" size={12} />
+                    <ArrowDownIcon size={12} />
                   </Button>
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -448,7 +457,7 @@ export function WorkflowStudio({
                   >
                     <label className="workflow-switcher__search">
                       <span className="visually-hidden">Search workflows</span>
-                      <Icon name="search" size={16} />
+                      <SearchIcon size={16} />
                       <input
                         ref={workflowSwitcherSearchRef}
                         placeholder="Search workflows"
@@ -494,7 +503,7 @@ export function WorkflowStudio({
                             >
                               <span>{workflow.name}</span>
                               {workflow.id === selectedWorkflowId ? (
-                                <Icon name="check" size={15} />
+                                <CheckIcon size={15} />
                               ) : null}
                             </button>
                           ))}
@@ -534,7 +543,7 @@ export function WorkflowStudio({
                         void duplicateSelectedWorkflow();
                       }}
                     >
-                      <Icon name="duplicate" size={18} />
+                      <DuplicateIcon size={18} />
                       Duplicate workflow
                     </Button>
                   )}
@@ -542,7 +551,7 @@ export function WorkflowStudio({
                 </>
               ) : (
                 <p className="workflow-studio-shell__storage-status">
-                  <Icon name="stored" size={18} />
+                  <StoredIcon size={18} />
                   Stored locally
                 </p>
               )}
@@ -555,7 +564,7 @@ export function WorkflowStudio({
                 }}
               >
                 Focus
-                <Icon name="enter" size={18} />
+                <EnterIcon size={18} />
               </Button>
             </div>
           </>

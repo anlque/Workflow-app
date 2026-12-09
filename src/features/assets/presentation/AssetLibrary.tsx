@@ -1,7 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 
-import { Button, Icon, SegmentedControl, Select } from '@/shared';
+import { Button, SegmentedControl, Select, MoreIcon } from '@/shared';
 
 import {
   createAssetId,
@@ -338,7 +338,7 @@ export function AssetLibrary({
                         aria-label={`More actions for ${asset.name}`}
                         data-asset-actions-id={asset.id}
                       >
-                        <Icon name="more" size={18} />
+                        <MoreIcon size={18} />
                       </Button>
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Portal>

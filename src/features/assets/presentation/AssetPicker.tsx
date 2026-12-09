@@ -1,7 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 
-import { Button, Icon } from '@/shared';
+import { Button, ArrowDownIcon } from '@/shared';
 
 import {
   assetRoleKey,
@@ -131,7 +131,7 @@ export function AssetPicker({
                       ?.name ?? 'Unavailable asset')
                   : `${value.role}${unavailableRole === undefined ? '' : ' — unavailable'}`}
             </span>
-            <Icon name="arrowDown" size={14} />
+            <ArrowDownIcon size={14} />
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>

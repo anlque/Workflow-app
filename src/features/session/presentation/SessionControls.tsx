@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, Dialog, Icon } from '@/shared';
+import {
+  Button,
+  Dialog,
+  PauseIcon,
+  PlayIcon,
+  StopIcon,
+  SkipIcon,
+  RestartPhaseIcon,
+  RestartWorkflowIcon,
+} from '@/shared';
 
 import type { Session, SessionId, SessionPhaseTarget } from '../domain/Session';
 import { getSkipPhaseConfirmation } from './getSkipPhaseConfirmation';
@@ -130,7 +139,7 @@ export function SessionControls({
               void execute('pause', onPause);
             }}
           >
-            <Icon name="pause" />
+            <PauseIcon />
           </Button>
         ) : (
           <Button
@@ -143,7 +152,7 @@ export function SessionControls({
               void execute('resume', onResume);
             }}
           >
-            <Icon name="play" />
+            <PlayIcon />
           </Button>
         )}
         <Button
@@ -155,7 +164,7 @@ export function SessionControls({
             setConfirmingStop(true);
           }}
         >
-          <Icon name="stop" />
+          <StopIcon />
         </Button>
         {onSkipPhase === undefined ? null : (
           <Button
@@ -179,7 +188,7 @@ export function SessionControls({
               void execute('skip', (id) => onSkipPhase(id, skipTarget));
             }}
           >
-            <Icon name="skip" />
+            <SkipIcon />
           </Button>
         )}
         {onRestartPhase === undefined ? null : (
@@ -193,7 +202,7 @@ export function SessionControls({
               setConfirmingRestart(true);
             }}
           >
-            <Icon name="restartPhase" />
+            <RestartPhaseIcon />
           </Button>
         )}
         {onRestartWorkflow === undefined ? null : (
@@ -207,7 +216,7 @@ export function SessionControls({
               setConfirmingWorkflowRestart(true);
             }}
           >
-            <Icon name="restartWorkflow" />
+            <RestartWorkflowIcon />
           </Button>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Icon } from '@/shared';
+import { AppearanceIcon } from '@/shared';
 
 import type { SettingsPatch } from './createSettingsUpdater';
 
@@ -64,7 +64,7 @@ export function FocusAppearanceControls({
       }}
     >
       <summary className="focus-utility-button">
-        <Icon name="appearance" />
+        <AppearanceIcon />
         <span className="visually-hidden">Appearance</span>
       </summary>
       <div className="focus-appearance__controls">

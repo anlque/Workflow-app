@@ -9,7 +9,17 @@ import {
   type AssetPickerUpload,
   type AssetPickerUploadSynchronization,
 } from '@/features/assets/studio';
-import { Button, Dialog, Field, Icon, Switch } from '@/shared';
+import {
+  Button,
+  Dialog,
+  Field,
+  Switch,
+  ImageIcon,
+  MusicIcon,
+  InfoIcon,
+  CloseIcon,
+  TrashIcon,
+} from '@/shared';
 
 import type { QuickWorkflow } from '../domain/QuickWorkflow';
 import type { CreateWorkflowInput } from '../domain/Workflow';
@@ -238,7 +248,7 @@ export function QuickWorkflowEditor({
             aria-hidden={image === undefined}
           >
             {image === undefined ? (
-              <Icon name="image" size={20} />
+              <ImageIcon size={20} />
             ) : (
               <AssetPreview
                 asset={image}
@@ -250,7 +260,7 @@ export function QuickWorkflowEditor({
           </div>
           <div className="quick-phase-asset-row__content">
             <div className="quick-phase-asset-row__heading">
-              <Icon name="image" size={16} />
+              <ImageIcon size={16} />
               <strong>Image</strong>
               <span>{image?.name ?? 'No image selected'}</span>
             </div>
@@ -274,7 +284,7 @@ export function QuickWorkflowEditor({
             aria-hidden={audio === undefined}
           >
             {audio === undefined ? (
-              <Icon name="music" size={20} />
+              <MusicIcon size={20} />
             ) : (
               <AssetPreview
                 asset={audio}
@@ -287,7 +297,7 @@ export function QuickWorkflowEditor({
           </div>
           <div className="quick-phase-asset-row__content">
             <div className="quick-phase-asset-row__heading">
-              <Icon name="music" size={16} />
+              <MusicIcon size={16} />
               <strong>Audio</strong>
               <span>{audio?.name ?? 'No audio selected'}</span>
             </div>
@@ -731,7 +741,7 @@ export function QuickWorkflowEditor({
         </section>
 
         <aside className="quick-setup__guidance">
-          <Icon name="info" size={20} />
+          <InfoIcon size={20} />
           <p>
             The sequence updates automatically when you change these settings.
             Need more control? Individual Phases and advanced Reward settings
@@ -774,7 +784,7 @@ export function QuickWorkflowEditor({
                 className="quick-reward-drawer__close"
                 aria-label="Close Reward sides drawer"
               >
-                <Icon name="close" size={18} />
+                <CloseIcon size={18} />
               </Button>
             </RadixDialog.Close>
             <RadixDialog.Description className="quick-reward-drawer__description">
@@ -929,7 +939,7 @@ export function QuickWorkflowEditor({
                       }));
                     }}
                   >
-                    <Icon name="trash" size={18} />
+                    <TrashIcon size={18} />
                   </Button>
                 </fieldset>
               ))}

@@ -3,10 +3,25 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ComponentType,
   type CSSProperties,
 } from 'react';
 
-import { Button, Icon, SegmentedControl, Switch } from '@/shared';
+import {
+  AppearanceIcon,
+  BellIcon,
+  BellOffIcon,
+  Button,
+  ChooseFileIcon,
+  DataIcon,
+  ExportIcon,
+  type IconProps,
+  MusicIcon,
+  SegmentedControl,
+  SoundIcon,
+  Switch,
+  TuningIcon,
+} from '@/shared';
 
 import type { Settings } from '../domain/Settings';
 
@@ -47,19 +62,19 @@ const themeOptions = [
 
 function SettingsCardHeader({
   id,
-  icon,
+  icon: IconComponent,
   title,
   description,
 }: Readonly<{
   id: string;
-  icon: 'appearance' | 'sound' | 'tuning' | 'data';
+  icon: ComponentType<IconProps>;
   title: string;
   description: string;
 }>) {
   return (
     <header className="settings-card__header">
       <span className="settings-card__icon" aria-hidden="true">
-        <Icon name={icon} />
+        <IconComponent />
       </span>
       <span className="settings-card__heading">
         <h3 id={id}>{title}</h3>
@@ -239,7 +254,7 @@ export function SettingsPage({
       >
         <SettingsCardHeader
           id="settings-appearance-title"
-          icon="appearance"
+          icon={AppearanceIcon}
           title="Appearance"
           description="Choose a theme and customize interface motion."
         />
@@ -361,7 +376,7 @@ export function SettingsPage({
       >
         <SettingsCardHeader
           id="settings-audio-title"
-          icon="sound"
+          icon={SoundIcon}
           title="Audio"
           description="Control ambient music and interface cues independently."
         />
@@ -369,7 +384,7 @@ export function SettingsPage({
         <div className="settings-audio-rows">
           <div className="settings-audio-row">
             <span className="settings-audio-row__icon" aria-hidden="true">
-              <Icon name="music" />
+              <MusicIcon />
             </span>
             <span className="settings-audio-row__copy">
               <strong>Music</strong>
@@ -418,7 +433,7 @@ export function SettingsPage({
           </div>
           <div className="settings-audio-row">
             <span className="settings-audio-row__icon" aria-hidden="true">
-              <Icon name="bell" />
+              <BellIcon />
             </span>
             <span className="settings-audio-row__copy">
               <strong>Cues</strong>
@@ -467,7 +482,7 @@ export function SettingsPage({
           </div>
           <div className="settings-audio-row settings-audio-row--switch-only">
             <span className="settings-audio-row__icon" aria-hidden="true">
-              <Icon name="bellOff" />
+              <BellOffIcon />
             </span>
             <span className="settings-audio-row__copy">
               <strong>Mute cues with music</strong>
@@ -504,7 +519,7 @@ export function SettingsPage({
         >
           <SettingsCardHeader
             id="settings-controls-title"
-            icon="tuning"
+            icon={TuningIcon}
             title="Controls"
             description="Choose how keyboard shortcuts behave in Focus."
           />
@@ -533,7 +548,7 @@ export function SettingsPage({
         >
           <SettingsCardHeader
             id="settings-data-title"
-            icon="data"
+            icon={DataIcon}
             title="Application data"
             description="Export or restore appearance, audio and control preferences. Workflows and Assets are not included."
           />
@@ -554,7 +569,7 @@ export function SettingsPage({
                   )
                 }
               >
-                <Icon name="export" size={18} />
+                <ExportIcon size={18} />
                 Export settings
               </Button>
             </div>
@@ -562,7 +577,7 @@ export function SettingsPage({
               <strong>Import settings</strong>
               <span>Restore a validated Locusora Settings package.</span>
               <label className="button button--secondary asset-upload">
-                <Icon name="chooseFile" size={18} />
+                <ChooseFileIcon size={18} />
                 {pending === 'import-settings'
                   ? 'Importing…'
                   : 'Import settings'}

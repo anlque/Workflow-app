@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 
 import { Button } from './Button';
-import { Icon } from '../icon';
+import { SettingsIcon } from '../icon';
 
 describe('Button', () => {
   test('exposes its pending state and prevents interaction', () => {
@@ -43,7 +43,7 @@ describe('Button', () => {
     const user = userEvent.setup();
     const { rerender } = render(
       <Button aria-label="Open settings" iconOnly>
-        <Icon name="settings" />
+        <SettingsIcon />
       </Button>,
     );
 
@@ -54,7 +54,7 @@ describe('Button', () => {
 
     rerender(
       <Button aria-label="Open settings" iconOnly pending>
-        <Icon name="settings" />
+        <SettingsIcon />
       </Button>,
     );
 

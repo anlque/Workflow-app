@@ -1,6 +1,12 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
-import { Button, Icon } from '@/shared';
+import {
+  ArrowDownIcon,
+  Button,
+  CheckIcon,
+  DetailedIcon,
+  QuickIcon,
+} from '@/shared';
 
 export function WorkflowModeSwitcher({
   mode,
@@ -14,15 +20,16 @@ export function WorkflowModeSwitcher({
   quickDisabledReason?: string;
 }>) {
   const quickDisabled = onSelectQuick === undefined && mode !== 'quick';
+  const ModeIcon = mode === 'quick' ? QuickIcon : DetailedIcon;
 
   return (
     <DropdownMenu.Root modal={false}>
       <div className="workflow-mode-switcher">
         <DropdownMenu.Trigger asChild>
           <Button variant="secondary" aria-label="Setup mode">
-            <Icon name={mode} size={18} />
+            <ModeIcon size={18} />
             {mode === 'quick' ? 'Quick setup' : 'Detailed setup'}
-            <Icon name="arrowDown" size={14} />
+            <ArrowDownIcon size={14} />
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -52,15 +59,15 @@ export function WorkflowModeSwitcher({
                   if (quickDisabled) event.preventDefault();
                 }}
               >
-                <Icon name="quick" size={17} /> Quick setup
-                {mode === 'quick' ? <Icon name="check" size={15} /> : null}
+                <QuickIcon size={17} /> Quick setup
+                {mode === 'quick' ? <CheckIcon size={15} /> : null}
               </DropdownMenu.RadioItem>
               <DropdownMenu.RadioItem
                 className="workflow-mode-switcher__item"
                 value="detailed"
               >
-                <Icon name="detailed" size={17} /> Detailed setup
-                {mode === 'detailed' ? <Icon name="check" size={15} /> : null}
+                <DetailedIcon size={17} /> Detailed setup
+                {mode === 'detailed' ? <CheckIcon size={15} /> : null}
               </DropdownMenu.RadioItem>
             </DropdownMenu.RadioGroup>
             {quickDisabledReason === undefined ? null : (

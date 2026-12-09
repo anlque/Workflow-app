@@ -1,7 +1,17 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { Button, Dialog, Icon, Select } from '@/shared';
+import {
+  Button,
+  Dialog,
+  Select,
+  AddCircleIcon,
+  CloudUploadIcon,
+  SearchIcon,
+  OpenIcon,
+  ExportIcon,
+  MoreIcon,
+} from '@/shared';
 
 import type { Workflow, WorkflowId } from '../domain/Workflow';
 
@@ -159,7 +169,7 @@ export function WorkflowLibrary({
         setChoosingMode(true);
       }}
     >
-      <Icon name="addCircle" size={18} />
+      <AddCircleIcon size={18} />
       {label}
     </Button>
   );
@@ -172,7 +182,7 @@ export function WorkflowLibrary({
           pendingLabel="Importing…"
           onClick={() => importInput.current?.click()}
         >
-          <Icon name="cloudUpload" size={18} />
+          <CloudUploadIcon size={18} />
           Import workflow
         </Button>
         <input
@@ -282,7 +292,7 @@ export function WorkflowLibrary({
       <div className="workflow-library__toolbar">
         <label className="workflow-library__search">
           <span className="visually-hidden">Search workflows</span>
-          <Icon name="search" size={18} />
+          <SearchIcon size={18} />
           <input
             type="search"
             aria-label="Search workflows"
@@ -397,7 +407,7 @@ export function WorkflowLibrary({
                         onOpen(workflow.id);
                       }}
                     >
-                      <Icon name="open" size={18} />
+                      <OpenIcon size={18} />
                       Open
                     </Button>
                     {onStart === undefined ? null : (
@@ -430,7 +440,7 @@ export function WorkflowLibrary({
                           )
                         }
                       >
-                        <Icon name="export" size={18} />
+                        <ExportIcon size={18} />
                       </Button>
                     )}
                     <DropdownMenu.Root modal={false}>
@@ -448,7 +458,7 @@ export function WorkflowLibrary({
                           aria-label={`More actions for ${workflow.name}`}
                           disabled={pendingAction !== null}
                         >
-                          <Icon name="more" size={18} />
+                          <MoreIcon size={18} />
                         </Button>
                       </DropdownMenu.Trigger>
                       <DropdownMenu.Portal>
