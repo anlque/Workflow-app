@@ -77,16 +77,18 @@ export function WorkflowStudioShell({
             <span className="workflow-studio-shell__brand-name">Locusora</span>
           </div>
           {railContext}
-          <p className="workflow-studio-shell__workspace-label">WORKSPACE</p>
-          <nav
-            aria-label="Studio sections"
-            className="workflow-studio-shell__navigation"
-          >
-            {navigation(orientation, {
-              workflowCount,
-              assetCount,
-            })}
-          </nav>
+          <div className="workflow-studio-shell__nav-container">
+            <p className="workflow-studio-shell__workspace-label">WORKSPACE</p>
+            <nav
+              aria-label="Studio sections"
+              className="workflow-studio-shell__navigation"
+            >
+              {navigation(orientation, {
+                workflowCount,
+                assetCount,
+              })}
+            </nav>
+          </div>
         </aside>
         <div className="workflow-studio-shell__workspace">
           <header className="workflow-studio-shell__top-bar">{topBar}</header>

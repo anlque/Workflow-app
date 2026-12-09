@@ -21,7 +21,7 @@ import {
 import { AssetLibrary, AssetPreview } from '@/features/assets/studio';
 import type { Settings } from '@/features/settings';
 import { SettingsPage } from '@/features/settings/studio';
-import { Button, Dialog, Icon, type IconName } from '@/shared';
+import { Button, Dialog, Icon } from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
 import {
@@ -101,12 +101,6 @@ const tabs: readonly Tab[] = ['workflows', 'assets', 'settings'];
 
 function tabLabel(tab: Tab): string {
   return tab.charAt(0).toUpperCase() + tab.slice(1);
-}
-
-function tabIcon(tab: Tab): IconName {
-  if (tab === 'workflows') return 'workflowStudio';
-  if (tab === 'assets') return 'image';
-  return 'settings';
 }
 
 function roleReferenceTransform(
@@ -431,7 +425,7 @@ export function WorkflowStudio({
                       <strong>{studioContext.title}</strong>
                       <small>Switch workflow</small>
                     </span>
-                    <Icon name="arrowDown" size={16} />
+                    <Icon name="arrowDown" size={12} />
                   </Button>
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -608,7 +602,6 @@ export function WorkflowStudio({
                     }
                   }}
                 >
-                  <Icon name={tabIcon(tab)} size={18} />
                   <span className="workflow-studio-shell__tab-label">
                     {label}
                   </span>
