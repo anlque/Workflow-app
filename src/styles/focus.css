@@ -82,9 +82,8 @@
 
 .workflow-studio-overlay__content {
   min-width: 0;
-  min-height: 0;
+  height: 100dvh;
   flex: 1;
-  overflow: auto;
 }
 
 .workflow-studio-overlay__fallback {
@@ -264,7 +263,7 @@
 .focus-app__volume-control {
   --color-text: #10271f;
   --color-text-muted: #4c655b;
-  --color-ink: #10271f;
+  --color-ink: #000000;
   --color-ink-muted: #4c655b;
   position: absolute;
   top: calc(100% + 0.5rem);
@@ -715,6 +714,5 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline: none;
 }

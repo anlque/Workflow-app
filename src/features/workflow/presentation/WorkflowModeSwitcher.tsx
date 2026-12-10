@@ -6,6 +6,7 @@ import {
   CheckIcon,
   DetailedIcon,
   QuickIcon,
+  InfoIcon,
 } from '@/shared';
 
 export function WorkflowModeSwitcher({
@@ -27,9 +28,9 @@ export function WorkflowModeSwitcher({
       <div className="workflow-mode-switcher">
         <DropdownMenu.Trigger asChild>
           <Button variant="secondary" aria-label="Setup mode">
-            <ModeIcon size={18} />
+            <ModeIcon size={18} strokeWidth={1.7} />
             {mode === 'quick' ? 'Quick setup' : 'Detailed setup'}
-            <ArrowDownIcon size={14} />
+            <ArrowDownIcon className="rotatable" size={14} strokeWidth={2} />
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -40,6 +41,7 @@ export function WorkflowModeSwitcher({
             collisionPadding={8}
           >
             <DropdownMenu.RadioGroup
+              className="workflow-mode-switcher__items-container"
               value={mode}
               onValueChange={(value) => {
                 if (value === 'quick') onSelectQuick?.();
@@ -59,19 +61,33 @@ export function WorkflowModeSwitcher({
                   if (quickDisabled) event.preventDefault();
                 }}
               >
-                <QuickIcon size={17} /> Quick setup
-                {mode === 'quick' ? <CheckIcon size={15} /> : null}
+                <QuickIcon size={16} strokeWidth={1.7} /> Quick setup
+                {mode === 'quick' ? (
+                  <CheckIcon
+                    className="workflow-mode-switcher__selected-icon"
+                    size={12}
+                    strokeWidth={3}
+                  />
+                ) : null}
               </DropdownMenu.RadioItem>
               <DropdownMenu.RadioItem
                 className="workflow-mode-switcher__item"
                 value="detailed"
               >
-                <DetailedIcon size={17} /> Detailed setup
-                {mode === 'detailed' ? <CheckIcon size={15} /> : null}
+                <DetailedIcon size={16} strokeWidth={1.7} /> Detailed setup
+                {mode === 'detailed' ? (
+                  <CheckIcon
+                    className="workflow-mode-switcher__selected-icon"
+                    size={12}
+                    strokeWidth={3}
+                  />
+                ) : null}
               </DropdownMenu.RadioItem>
             </DropdownMenu.RadioGroup>
             {quickDisabledReason === undefined ? null : (
-              <p id="quick-mode-disabled-reason">{quickDisabledReason}</p>
+              <p id="quick-mode-disabled-reason">
+                <InfoIcon size={14} /> {quickDisabledReason}
+              </p>
             )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>

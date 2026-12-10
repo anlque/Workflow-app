@@ -93,7 +93,9 @@ export function WorkflowStudioShell({
         <div className="workflow-studio-shell__workspace">
           <header className="workflow-studio-shell__top-bar">{topBar}</header>
           <main className="workflow-studio-shell__content workflow-studio">
-            {children}
+            <div className="workflow-studio-shell__content-container">
+              {children}
+            </div>
           </main>
         </div>
       </div>

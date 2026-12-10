@@ -124,8 +124,7 @@
 }
 
 .side-panel-workflow-item__open:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-offset);
+  outline: none;
 }
 
 .side-panel-workflow-item__actions {

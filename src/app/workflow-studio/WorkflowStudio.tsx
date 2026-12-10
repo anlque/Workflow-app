@@ -26,10 +26,9 @@ import {
   Dialog,
   ArrowDownIcon,
   SearchIcon,
-  CheckIcon,
-  DuplicateIcon,
   StoredIcon,
   EnterIcon,
+  OpenIcon,
 } from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
@@ -140,6 +139,8 @@ function retirementReferenceTransform(
           : { role: preview.asset.role }),
   };
 }
+
+// TODO: file's too big -split to modules
 
 export function WorkflowStudio({
   dependencies,
@@ -367,6 +368,7 @@ export function WorkflowStudio({
   const selectedWorkflow = snapshot.workflows.find(
     ({ id }) => id === selectedWorkflowId,
   );
+  // TODO: refact big chains conditional chains!!
   const studioContext =
     activeTab === 'assets'
       ? { title: 'Asset Library', detail: 'Manage local images and audio.' }
@@ -434,7 +436,7 @@ export function WorkflowStudio({
                       <strong>{studioContext.title}</strong>
                       <small>Switch workflow</small>
                     </span>
-                    <ArrowDownIcon size={12} />
+                    <ArrowDownIcon size={16} strokeWidth={3} />
                   </Button>
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -457,7 +459,7 @@ export function WorkflowStudio({
                   >
                     <label className="workflow-switcher__search">
                       <span className="visually-hidden">Search workflows</span>
-                      <SearchIcon size={16} />
+                      <SearchIcon size={14} />
                       <input
                         ref={workflowSwitcherSearchRef}
                         placeholder="Search workflows"
@@ -467,6 +469,7 @@ export function WorkflowStudio({
                         }}
                       />
                     </label>
+                    {/*TODO: show no data label when no corresponding workflows found */}
                     {(['quick', 'detailed'] as const).map((mode) => {
                       const values = snapshot.workflows.filter(
                         (workflow) =>
@@ -502,8 +505,8 @@ export function WorkflowStudio({
                               }}
                             >
                               <span>{workflow.name}</span>
-                              {workflow.id === selectedWorkflowId ? (
-                                <CheckIcon size={15} />
+                              {workflow.id !== selectedWorkflowId ? (
+                                <OpenIcon size={12} />
                               ) : null}
                             </button>
                           ))}
@@ -543,7 +546,6 @@ export function WorkflowStudio({
                         void duplicateSelectedWorkflow();
                       }}
                     >
-                      <DuplicateIcon size={18} />
                       Duplicate workflow
                     </Button>
                   )}
@@ -555,10 +557,15 @@ export function WorkflowStudio({
                   Stored locally
                 </p>
               )}
+              {/*TODO: move styles to css file?*/}
               <Button
                 variant="quiet"
                 pending={navigatingToFocus}
                 pendingLabel="Opening Focus…"
+                style={{
+                  color: `var(--color-accent)`,
+                  fontWeight: 'var(--font-weight-medium)',
+                }}
                 onClick={() => {
                   void navigateToFocus();
                 }}

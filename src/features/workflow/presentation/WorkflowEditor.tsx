@@ -20,10 +20,10 @@ import {
   Field,
   Select,
   Switch,
-  MoreIcon,
   PlusIcon,
   DragHandleIcon,
   RewardIcon,
+  MoreIcon,
 } from '@/shared';
 
 import type { CreateWorkflowInput, Workflow } from '../domain/Workflow';
@@ -81,6 +81,7 @@ function resolvePhaseImage(
   return asset?.kind === 'image' ? asset : undefined;
 }
 
+//TODO: separate huge component into modules
 export function WorkflowEditor({
   workflow,
   assetReferenceTransform,
@@ -347,6 +348,7 @@ export function WorkflowEditor({
         }}
       >
         <div className="phase-card__actions">
+          {/*TODO: remove all actions, except remove & duplicate */}
           <DropdownMenu.Trigger asChild>
             <Button
               variant="quiet"
@@ -357,7 +359,7 @@ export function WorkflowEditor({
               }}
               aria-label={`More actions for ${contextualName}`}
             >
-              <MoreIcon size="1.25rem" />
+              <MoreIcon size="1.5rem" />
             </Button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -618,7 +620,7 @@ export function WorkflowEditor({
                           title={`Drag ${fallbackName}${displayName === fallbackName ? '' : `: ${displayName}`}`}
                           {...phaseDrag.getHandleProps(phase.key)}
                         >
-                          <DragHandleIcon size="1.25rem" />
+                          <DragHandleIcon size="1.5rem" />
                         </button>
                         <button
                           ref={(node) => {
@@ -664,30 +666,42 @@ export function WorkflowEditor({
                               />
                             )}
                           </span>
-                          <span className="phase-sequence__type">
-                            {String(index + 1).padStart(2, '0')} ·{' '}
-                            {phase.type === 'focus' ? 'Focus' : 'Break'}
-                          </span>
-                          <strong>{displayName}</strong>
-                          <small className="phase-sequence__duration">
-                            {phase.durationMinutes} min
-                          </small>
-                          {hasRewardMarker ? (
+                          <div className="phase-sequence__text">
                             <span
-                              className="phase-sequence__reward-marker"
-                              title="Reward after this phase"
-                              aria-label="Reward after this phase"
+                              className="phase-sequence__type"
+                              style={{
+                                color:
+                                  phase.type === 'focus'
+                                    ? 'var(--color-focus-ring)'
+                                    : 'var(--color-accent)',
+                              }}
                             >
-                              <RewardIcon size="1rem" />
+                              {String(index + 1).padStart(2, '0')} &bull;{' '}
+                              {phase.type === 'focus' ? 'Focus' : 'Break'}
                             </span>
-                          ) : null}
+                            <strong>{displayName}</strong>
+                            <small className="phase-sequence__duration">
+                              {phase.durationMinutes} min
+                            </small>
+                          </div>
+                          <div className="phase-sequence__side-controls">
+                            {renderPhaseActions(
+                              phase,
+                              index,
+                              fallbackName,
+                              displayName,
+                            )}
+                            {hasRewardMarker ? (
+                              <span
+                                className="phase-sequence__reward-marker"
+                                title="Reward after this phase"
+                                aria-label="Reward after this phase"
+                              >
+                                <RewardIcon size="1.5rem" />
+                              </span>
+                            ) : null}
+                          </div>
                         </button>
-                        {renderPhaseActions(
-                          phase,
-                          index,
-                          fallbackName,
-                          displayName,
-                        )}
                       </li>
                     </Fragment>
                   );
@@ -747,9 +761,10 @@ export function WorkflowEditor({
                             <p>Name and timing for the selected phase.</p>
                           </div>
                           <div className="form-grid phase-settings__basic">
+                            {/*TODO: define optional not in a hardcoded way*/}
                             <Field
                               label={`${fallbackName} name`}
-                              hint="Optional."
+                              hint="Field is optional"
                             >
                               <input
                                 value={phase.name}

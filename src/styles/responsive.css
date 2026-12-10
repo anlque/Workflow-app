@@ -187,8 +187,8 @@
     flex-direction: column;
   }
 
-  .workflow-studio-shell__content {
-    padding: var(--space-4);
+  .workflow-studio-shell__content-container {
+    padding-inline: var(--space-4) var(--space-5);
   }
 
   .app-header,
@@ -218,18 +218,11 @@
 
   .workflow-studio {
     width: min(100% - 1rem, 76rem);
-    padding-top: 1rem;
   }
 
   .tab-panel {
     padding: 1rem;
   }
-}
-
-.workflow-studio-shell__content:has(
-  .tab-panel--workflows .workflow-workspace__editor:not([hidden])
-) {
-  padding-top: var(--space-3);
 }
 
 @media (max-width: 34rem) {
