@@ -5,6 +5,13 @@ import { describe, expect, test, vi } from 'vitest';
 import { createAsset } from '@/features/assets';
 
 import { RewardDiceEditor } from './RewardDiceEditor';
+
+async function chooseSelect(label: string, option: string) {
+  const user = userEvent.setup();
+  screen.getByRole('combobox', { name: label }).focus();
+  await user.keyboard('{ArrowDown}');
+  await user.click(screen.getByRole('option', { name: option }));
+}
 import type { RewardSideDraft } from './useWorkflowEditor';
 
 describe('RewardDiceEditor', () => {
@@ -380,7 +387,6 @@ describe('RewardDiceEditor', () => {
   });
 
   test('changes a Side availability through an accessible select', async () => {
-    const user = userEvent.setup();
     const onSideChange =
       vi.fn<(key: string, patch: Partial<RewardSideDraft>) => void>();
     render(
@@ -427,10 +433,7 @@ describe('RewardDiceEditor', () => {
       />,
     );
 
-    await user.selectOptions(
-      screen.getByLabelText('Reward side 1 availability'),
-      'early',
-    );
+    await chooseSelect('Reward side 1 availability', 'Early');
 
     expect(onSideChange).toHaveBeenCalledWith('tea', {
       availability: 'early',
@@ -438,7 +441,6 @@ describe('RewardDiceEditor', () => {
   });
 
   test('selects the phase type used for Reward Dice cadence', async () => {
-    const user = userEvent.setup();
     const onTriggerPhaseTypeChange = vi.fn();
     render(
       <RewardDiceEditor
@@ -472,13 +474,12 @@ describe('RewardDiceEditor', () => {
       screen.getByText('Completed focus phases between rolls.'),
     ).toBeVisible();
 
-    await user.selectOptions(screen.getByLabelText('Reward after'), 'break');
+    await chooseSelect('Reward after', 'Break phases');
 
     expect(onTriggerPhaseTypeChange).toHaveBeenCalledWith('break');
   });
 
   test('selects the number of additional rolls', async () => {
-    const user = userEvent.setup();
     const onRerollsChange = vi.fn();
     render(
       <RewardDiceEditor
@@ -513,7 +514,7 @@ describe('RewardDiceEditor', () => {
     ).toBeVisible();
     expect(screen.getByText('Choose between 0 and 3 rerolls.')).toBeVisible();
 
-    await user.selectOptions(screen.getByLabelText('Available rerolls'), '3');
+    await chooseSelect('Available rerolls', '3');
 
     expect(onRerollsChange).toHaveBeenCalledWith('3');
   });

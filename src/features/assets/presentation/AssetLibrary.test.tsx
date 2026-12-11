@@ -18,6 +18,13 @@ import {
 import type { AssetRetirementPreview } from '../application/AssetRetirement';
 import { AssetLibrary } from './AssetLibrary';
 
+async function chooseSelect(label: string, option: string) {
+  const user = userEvent.setup();
+  screen.getByRole('combobox', { name: label }).focus();
+  await user.keyboard('{ArrowDown}');
+  await user.click(screen.getByRole('option', { name: option }));
+}
+
 const image = createAsset({
   id: 'image-1',
   name: 'Forest',
@@ -138,10 +145,7 @@ describe('AssetLibrary', () => {
     expect(screen.queryByRole('group', { name: 'Images' })).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'All' }));
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Filter Assets by Role' }),
-      'hero scene',
-    );
+    await chooseSelect('Filter Assets by Role', 'Hero Scene');
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(
       screen.getByRole('listitem', { name: 'Image: Forest' }),
@@ -197,7 +201,9 @@ describe('AssetLibrary', () => {
     const roleFilter = screen.getByRole('combobox', {
       name: 'Filter Assets by Role',
     });
-    await user.selectOptions(roleFilter, 'hero scene');
+    roleFilter.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.click(screen.getByRole('option', { name: 'Hero Scene' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
 
     view.rerender(
@@ -647,10 +653,7 @@ describe('AssetLibrary', () => {
     await user.click(screen.getByRole('button', { name: 'Retire Forest' }));
     await user.click(screen.getByRole('button', { name: 'Review usage' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await user.selectOptions(
-      screen.getByLabelText('Replacement Asset'),
-      meadow.id,
-    );
+    await chooseSelect('Replacement Asset', meadow.name);
     await user.click(screen.getByRole('button', { name: 'Retire asset' }));
 
     await waitFor(() => {

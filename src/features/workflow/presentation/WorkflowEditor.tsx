@@ -2,7 +2,9 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
   Fragment,
+  forwardRef,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type KeyboardEvent,
@@ -44,6 +46,7 @@ import {
   type WorkflowDraftErrors,
 } from './useWorkflowEditor';
 import { usePhaseDrag } from './usePhaseDrag';
+import type { WorkflowEditorSaveHandle } from './WorkflowEditorSaveHandle';
 
 export type WorkflowEditorProps = Readonly<{
   workflow?: Workflow;
@@ -82,21 +85,27 @@ function resolvePhaseImage(
 }
 
 //TODO: separate huge component into modules
-export function WorkflowEditor({
-  workflow,
-  assetReferenceTransform,
-  workflowId,
-  initiallyDirty = false,
-  assets,
-  onSave,
-  onUploadAsset,
-  onSynchronizeAssetUpload,
-  loadAssetBlob = unavailableAssetBlob,
-  createObjectUrl = unusedObjectUrl,
-  revokeObjectUrl = ignoreObjectUrl,
-  onSwitchNewMode,
-  onDirtyChange,
-}: WorkflowEditorProps) {
+export const WorkflowEditor = forwardRef<
+  WorkflowEditorSaveHandle,
+  WorkflowEditorProps
+>(function WorkflowEditor(
+  {
+    workflow,
+    assetReferenceTransform,
+    workflowId,
+    initiallyDirty = false,
+    assets,
+    onSave,
+    onUploadAsset,
+    onSynchronizeAssetUpload,
+    loadAssetBlob = unavailableAssetBlob,
+    createObjectUrl = unusedObjectUrl,
+    revokeObjectUrl = ignoreObjectUrl,
+    onSwitchNewMode,
+    onDirtyChange,
+  }: WorkflowEditorProps,
+  ref,
+) {
   const editor = useWorkflowEditor(workflowId, workflow, initiallyDirty);
   const appliedAssetReferenceTransform = useRef(assetReferenceTransform);
   const [errors, setErrors] = useState<WorkflowDraftErrors>({});
@@ -120,6 +129,9 @@ export function WorkflowEditor({
     null,
   );
   const saveStatusTimer = useRef<number | undefined>(undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  const workflowNameInputRef = useRef<HTMLInputElement>(null);
+  const saveErrorRef = useRef<HTMLParagraphElement>(null);
   const phaseListRef = useRef<HTMLOListElement>(null);
   const phaseTabs = useRef(new Map<string, HTMLButtonElement>());
   const phaseDurationInputs = useRef(new Map<string, HTMLInputElement>());
@@ -275,7 +287,7 @@ export function WorkflowEditor({
     [],
   );
 
-  async function save(): Promise<void> {
+  async function save(): Promise<boolean> {
     const validation = validateWorkflowDraft(editor.draft);
     if (!validation.valid) {
       const invalidPhaseKeys = new Set(
@@ -303,13 +315,22 @@ export function WorkflowEditor({
         );
       }
       setErrors(validation.errors);
+      window.setTimeout(() => {
+        if (validation.errors['name'] !== undefined) {
+          workflowNameInputRef.current?.focus();
+        } else {
+          formRef.current
+            ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus();
+        }
+      }, 0);
       if (
         invalidPhaseKeys.size === 0 &&
         Object.keys(validation.errors).some((key) => key.startsWith('reward'))
       ) {
         setEditorSection('reward');
       }
-      return;
+      return false;
     }
     setErrors({});
     setSaveError(null);
@@ -323,12 +344,17 @@ export function WorkflowEditor({
         setSaved(false);
         saveStatusTimer.current = undefined;
       }, 3_000);
+      return true;
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : 'Saving failed.');
+      window.setTimeout(() => saveErrorRef.current?.focus(), 0);
+      return false;
     } finally {
       setPending(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({ save }));
 
   function renderPhaseActions(
     phase: (typeof editor.draft.phases)[number],
@@ -452,6 +478,7 @@ export function WorkflowEditor({
 
   return (
     <form
+      ref={formRef}
       id={formId}
       className="workflow-editor"
       noValidate
@@ -496,7 +523,12 @@ export function WorkflowEditor({
         </p>
       )}
       {saveError === null ? null : (
-        <p className="feedback feedback--error" role="alert">
+        <p
+          ref={saveErrorRef}
+          className="feedback feedback--error"
+          role="alert"
+          tabIndex={-1}
+        >
           {saveError}
         </p>
       )}
@@ -505,6 +537,7 @@ export function WorkflowEditor({
         <div className="workflow-editor-chrome__identity">
           <Field label="Workflow name" error={errors['name']}>
             <input
+              ref={workflowNameInputRef}
               form={formId}
               placeholder="Enter workflow name"
               value={editor.draft.name}
@@ -829,18 +862,16 @@ export function WorkflowEditor({
                             <Select
                               label={`Phase ${String(index + 1)} type`}
                               value={phase.type}
-                              onChange={(event) => {
+                              onValueChange={(value) => {
                                 editor.updatePhase(phase.key, {
-                                  type:
-                                    event.target.value === 'break'
-                                      ? 'break'
-                                      : 'focus',
+                                  type: value,
                                 });
                               }}
-                            >
-                              <option value="focus">Focus</option>
-                              <option value="break">Break</option>
-                            </Select>
+                              options={[
+                                { value: 'focus', label: 'Focus' },
+                                { value: 'break', label: 'Break' },
+                              ]}
+                            />
                           </div>
                         </section>
                         <section
@@ -987,4 +1018,4 @@ export function WorkflowEditor({
       </Tabs.Root>
     </form>
   );
-}
+});

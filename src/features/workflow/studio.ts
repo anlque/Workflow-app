@@ -10,6 +10,7 @@ export {
   QuickWorkflowEditor,
   type QuickWorkflowEditorProps,
 } from './presentation/QuickWorkflowEditor';
+export type { WorkflowEditorSaveHandle } from './presentation/WorkflowEditorSaveHandle';
 export {
   RewardDiceEditor,
   type RewardDiceEditorProps,

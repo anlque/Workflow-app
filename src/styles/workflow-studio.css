@@ -939,7 +939,9 @@
 .phase-sequence__add .button:hover {
   background: color-mix(in srgb, var(--color-chrome) 58%, transparent);
   border-color: color-mix(in srgb, var(--color-accent) 58%, transparent);
-  transition: background-color 200ms ease, border-color 200ms ease;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease;
 }
 
 .quick-reward-side legend {
@@ -1030,7 +1032,8 @@
   padding: 0;
   position: relative;
   background: transparent;
-  border-bottom: 0.5px solid color-mix(in srgb, var(--color-border) 50%, transparent);
+  border-bottom: 0.5px solid
+    color-mix(in srgb, var(--color-border) 50%, transparent);
 }
 
 .editor-section-tabs > [role='tab'] {
@@ -1061,12 +1064,14 @@
   background: var(--color-accent);
   pointer-events: none;
   transition:
-          left 250ms ease,
-          width 250ms ease,
-          background-color 250ms ease;
+    left 250ms ease,
+    width 250ms ease,
+    background-color 250ms ease;
 }
 
-.editor-section-tabs:has(> [role='tab']:nth-child(2)[aria-selected='true'])::after {
+.editor-section-tabs:has(
+    > [role='tab']:nth-child(2)[aria-selected='true']
+  )::after {
   background: var(--color-reward);
 }
 
@@ -1113,7 +1118,7 @@
 }
 
 .phase-sequence::-webkit-scrollbar {
-  height: 0.30rem;
+  height: 0.3rem;
 }
 
 .phase-sequence::-webkit-scrollbar-track {
@@ -1148,7 +1153,9 @@
 .phase-sequence__entry:hover {
   background: color-mix(in srgb, var(--color-chrome) 58%, transparent);
   border-color: color-mix(in srgb, var(--color-accent) 58%, transparent);
-  transition: background-color 200ms ease, border-color 200ms ease;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease;
 }
 
 .phase-sequence__card {
@@ -1413,7 +1420,7 @@
     calc(-1 * clamp(var(--space-3), 2.5vw, var(--space-5)));
   padding: var(--space-3) clamp(var(--space-3), 2.5vw, var(--space-5));
   color: rgb(255 255 255 / 88%);
-  background: color-mix(in srgb, #091511FF 50%, transparent);
+  background: color-mix(in srgb, #091511ff 50%, transparent);
   font-size: var(--font-size-11);
   font-weight: var(--font-weight-medium);
 }
@@ -1520,7 +1527,7 @@
 }
 
 .phase-sequence__entry[data-dragging='true'] {
-  background: color-mix(in srgb, var(--color-growth) 50%, transparent);;
+  background: color-mix(in srgb, var(--color-growth) 50%, transparent);
   border-color: var(--color-accent);
 }
 
@@ -1994,7 +2001,7 @@
   box-shadow: var(--elevation-raised);
 }
 
-.asset-picker__menu [role^='menuitem'] {
+.asset-picker__menu [role='option'] {
   min-block-size: var(--control-height-compact);
   padding: var(--space-2);
   color: inherit;
@@ -2004,8 +2011,8 @@
   border-radius: var(--radius-sm);
 }
 
-.asset-picker__menu [role^='menuitem'][data-highlighted],
-.asset-picker__menu [role^='menuitem'][aria-checked='true'] {
+.asset-picker__menu [role='option']:focus-visible,
+.asset-picker__menu [role='option'][aria-selected='true'] {
   background: var(--color-accent-soft);
 }
 
@@ -3051,20 +3058,20 @@
   gap: var(--space-2);
 }
 
-.workflow-mode-switcher >button {
+.workflow-mode-switcher > button {
   background: transparent;
   font-weight: var(--font-weight-medium);
   font-size: var(--font-size-body);
   padding: var(--space-3) var(--space-3);
 }
 
-.workflow-switcher >button svg,
-.workflow-mode-switcher >button .rotatable {
+.workflow-switcher > button svg,
+.workflow-mode-switcher > button .rotatable {
   margin-left: var(--space-1);
   transition: transform 0.2s ease;
 }
-.workflow-switcher >button[data-state="open"] svg,
-.workflow-mode-switcher >button[data-state="open"] .rotatable {
+.workflow-switcher > button[data-state='open'] svg,
+.workflow-mode-switcher > button[data-state='open'] .rotatable {
   transform: rotate(180deg);
 }
 
@@ -3151,7 +3158,7 @@
   gap: var(--space-1);
 }
 
-.workflow-mode-switcher__menu > p >svg {
+.workflow-mode-switcher__menu > p > svg {
   height: 1lh;
 }
 
@@ -3176,7 +3183,6 @@
 
 .workflow-studio-shell__workflow-switcher > svg {
   color: var(--color-ink-muted);
-
 }
 
 .workflow-studio-shell__navigation {

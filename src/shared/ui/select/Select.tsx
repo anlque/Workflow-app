@@ -1,27 +1,49 @@
-import { useId, type ReactNode, type SelectHTMLAttributes } from 'react';
+import * as RadixSelect from '@radix-ui/react-select';
+import { useId, type ReactNode } from 'react';
 
-export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
-  Readonly<{
-    label: ReactNode;
-    error?: ReactNode;
-    hint?: ReactNode;
-  }>;
+import { ArrowDownIcon, CheckIcon } from '../icon';
 
-export function Select({
+export type SelectOption<Value extends string = string> = Readonly<{
+  value: Value;
+  label: ReactNode;
+  disabled?: boolean;
+}>;
+
+export type SelectProps<Value extends string = string> = Readonly<{
+  label: ReactNode;
+  options: readonly SelectOption<Value>[];
+  value?: Value;
+  defaultValue?: Value;
+  onValueChange?(value: Value): void;
+  error?: ReactNode;
+  hint?: ReactNode;
+  disabled?: boolean;
+  id?: string;
+  className?: string;
+  name?: string;
+  'aria-describedby'?: string;
+}>;
+
+export function Select<Value extends string = string>({
   label,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
   error,
   hint,
+  disabled,
   id,
   className,
-  children,
-  ...props
-}: SelectProps) {
+  name,
+  'aria-describedby': ariaDescribedBy,
+}: SelectProps<Value>) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const hintId = `${controlId}-hint`;
   const errorId = `${controlId}-error`;
   const describedBy = [
-    props['aria-describedby'],
+    ariaDescribedBy,
     hint === undefined ? undefined : hintId,
     error === undefined ? undefined : errorId,
   ]
@@ -30,18 +52,62 @@ export function Select({
 
   return (
     <div className="field">
-      <label className="field__label" htmlFor={controlId}>
+      <label className="field__label" id={`${controlId}-label`}>
         {label}
       </label>
-      <select
-        {...props}
-        id={controlId}
-        className={['select', className].filter(Boolean).join(' ')}
-        aria-describedby={describedBy || undefined}
-        aria-invalid={error === undefined ? undefined : true}
+      <RadixSelect.Root
+        {...(value === undefined ? {} : { value })}
+        {...(defaultValue === undefined ? {} : { defaultValue })}
+        {...(onValueChange === undefined
+          ? {}
+          : {
+              onValueChange: (next: string) => {
+                onValueChange(next as Value);
+              },
+            })}
+        disabled={disabled}
+        name={name}
       >
-        {children}
-      </select>
+        <RadixSelect.Trigger
+          id={controlId}
+          value={value ?? defaultValue}
+          className={['select', 'select__trigger', className]
+            .filter(Boolean)
+            .join(' ')}
+          aria-labelledby={`${controlId}-label`}
+          aria-describedby={describedBy || undefined}
+          aria-invalid={error === undefined ? undefined : true}
+        >
+          <RadixSelect.Value />
+          <RadixSelect.Icon aria-hidden="true">
+            <ArrowDownIcon size={14} />
+          </RadixSelect.Icon>
+        </RadixSelect.Trigger>
+        <RadixSelect.Portal>
+          <RadixSelect.Content
+            className="select__content"
+            position="popper"
+            sideOffset={4}
+            collisionPadding={16}
+          >
+            <RadixSelect.Viewport className="select__viewport">
+              {options.map((option) => (
+                <RadixSelect.Item
+                  className="select__item"
+                  key={option.value}
+                  value={option.value}
+                  disabled={option.disabled}
+                >
+                  <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                  <RadixSelect.ItemIndicator className="select__indicator">
+                    <CheckIcon size={14} />
+                  </RadixSelect.ItemIndicator>
+                </RadixSelect.Item>
+              ))}
+            </RadixSelect.Viewport>
+          </RadixSelect.Content>
+        </RadixSelect.Portal>
+      </RadixSelect.Root>
       {hint === undefined ? null : (
         <span className="field__hint" id={hintId}>
           {hint}

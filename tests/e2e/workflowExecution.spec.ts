@@ -203,9 +203,8 @@ test('keeps Workflow discovery and primary actions operable at narrow widths', a
     .fill(name.toUpperCase());
   await expect(options.locator('.workflow-list__item')).toHaveCount(1);
   await options.getByRole('searchbox', { name: 'Search workflows' }).fill('');
-  await options
-    .getByRole('combobox', { name: 'Sort workflows' })
-    .selectOption('name-asc');
+  await options.getByRole('combobox', { name: 'Sort workflows' }).click();
+  await options.getByRole('option', { name: 'Name A–Z' }).click();
   await options
     .getByRole('button', { name: `More actions for ${name}` })
     .click();
@@ -528,14 +527,16 @@ test('locally converts a new Quick draft and protects it until explicit save', a
 
   await options.getByRole('tab', { name: 'Assets' }).click();
   await expect(
-    options.getByRole('dialog', { name: 'Discard changes?' }),
+    options.getByRole('dialog', { name: 'Save changes?' }),
   ).toBeVisible();
   await options.getByRole('button', { name: 'Stay' }).click();
-  await options.getByRole('button', { name: 'Save workflow' }).click();
-  await expect(options.getByRole('status')).toHaveText('Workflow saved');
+  await expect(options.getByLabel('Workflow name')).toHaveValue(
+    'Local conversion',
+  );
   await options.getByRole('tab', { name: 'Assets' }).click();
+  await options.getByRole('button', { name: 'Save and leave' }).click();
   await expect(
-    options.getByRole('dialog', { name: 'Discard changes?' }),
+    options.getByRole('dialog', { name: 'Save changes?' }),
   ).toHaveCount(0);
   await expect(options.getByRole('tab', { name: 'Assets' })).toHaveAttribute(
     'aria-selected',
@@ -844,7 +845,7 @@ test('uploads and selects a Phase Asset without losing the Workflow draft', asyn
   );
   await options.getByLabel('Background image').click();
   await expect(
-    options.getByRole('menuitemradio', { name: 'inline-forest.png' }),
+    options.getByRole('option', { name: 'inline-forest.png' }),
   ).toBeAttached();
   await expect(options.getByLabel('Phase 1 name')).toHaveValue('Drafting');
 });
@@ -906,7 +907,7 @@ test('embeds Workflow Studio over idle and active Focus without navigation', asy
   await workflowSwitcher.click();
   await expect(
     focus
-      .getByRole('menu', { name: 'Choose workflow' })
+      .getByRole('dialog', { name: 'Choose workflow' })
       .getByRole('textbox', { name: 'Search workflows' }),
   ).toBeFocused();
   await focus.keyboard.press('Escape');
@@ -1098,11 +1099,13 @@ test('persists a six-phase custom Reward schedule by phase marker', async ({
   await options.getByLabel('Enable Reward Dice').check();
   await options.getByLabel('Reward side 1 icon').fill('☕');
   await options.getByLabel('Reward side 1 title').fill('Tea');
-  await options.getByLabel('Reward side 1 availability').selectOption('early');
+  await options.getByLabel('Reward side 1 availability').click();
+  await options.getByRole('option', { name: 'Early' }).click();
   await options.getByRole('button', { name: /Select reward side 2/ }).click();
   await options.getByLabel('Reward side 2 icon').fill('🌿');
   await options.getByLabel('Reward side 2 title').fill('Fresh air');
-  await options.getByLabel('Reward side 2 availability').selectOption('late');
+  await options.getByLabel('Reward side 2 availability').click();
+  await options.getByRole('option', { name: 'Late' }).click();
   await options.getByRole('button', { name: /Select reward side 1/ }).click();
   await options.getByLabel('Enable Bonus Phase for side 1').check();
   await options.getByLabel('Side 1 Bonus Phase name').fill('Tea break');
@@ -1215,11 +1218,13 @@ test('completes a Workflow with a local environment and Reward Dice', async ({
   );
   await options.getByRole('button', { name: 'Add phase' }).click();
   await options.getByRole('button', { name: /^Select Phase 2 ·/u }).click();
-  await options.getByLabel('Phase 2 type').selectOption('break');
+  await options.getByLabel('Phase 2 type').click();
+  await options.getByRole('option', { name: 'Break' }).click();
   await options.getByLabel('Phase 2 duration in minutes').fill('0.5');
   await options.getByRole('tab', { name: 'Reward Dice' }).click();
   await options.getByLabel('Enable Reward Dice').check();
-  await options.getByLabel('Available rerolls').selectOption('1');
+  await options.getByLabel('Available rerolls').click();
+  await options.getByRole('option', { name: '1' }).click();
   await options.getByLabel('Reward side 1 icon').fill('☕');
   await options.getByLabel('Reward side 1 title').fill('Tea');
   await options.getByRole('button', { name: /Select reward side 2/ }).click();
@@ -1453,7 +1458,8 @@ test('executes and restores a non-final Bonus Reward Phase authoritatively', asy
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
   await options.getByRole('button', { name: 'Add phase' }).click();
   await options.getByRole('button', { name: /^Select Phase 2 ·/u }).click();
-  await options.getByLabel('Phase 2 type').selectOption('break');
+  await options.getByLabel('Phase 2 type').click();
+  await options.getByRole('option', { name: 'Break' }).click();
   await options.getByLabel('Phase 2 duration in minutes').fill('0.5');
   await options.getByRole('tab', { name: 'Reward Dice' }).click();
   await options.getByLabel('Enable Reward Dice').check();
@@ -1538,7 +1544,8 @@ test('restarts a normal Phase and the Workflow authoritatively across surfaces',
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
   await options.getByRole('button', { name: 'Add phase' }).click();
   await options.getByRole('button', { name: /^Select Phase 2 ·/u }).click();
-  await options.getByLabel('Phase 2 type').selectOption('break');
+  await options.getByLabel('Phase 2 type').click();
+  await options.getByRole('option', { name: 'Break' }).click();
   await options.getByLabel('Phase 2 duration in minutes').fill('0.5');
   await options.getByRole('tab', { name: 'Reward Dice' }).click();
   await options.getByLabel('Enable Reward Dice').check();
@@ -1646,7 +1653,8 @@ test('skips ordinary, Reward and Bonus progress authoritatively across surfaces'
   await options.getByLabel('Phase 1 duration in minutes').fill('0.5');
   await options.getByRole('button', { name: 'Add phase' }).click();
   await options.getByRole('button', { name: /^Select Phase 2 ·/u }).click();
-  await options.getByLabel('Phase 2 type').selectOption('break');
+  await options.getByLabel('Phase 2 type').click();
+  await options.getByRole('option', { name: 'Break' }).click();
   await options.getByLabel('Phase 2 duration in minutes').fill('0.5');
   await options.getByRole('tab', { name: 'Reward Dice' }).click();
   await options.getByLabel('Enable Reward Dice').check();

@@ -150,7 +150,7 @@ test('creates, follows and explicitly moves an Asset Role', async ({
   await options.getByLabel('Background image').focus();
   await options.keyboard.press('Enter');
   await options
-    .getByRole('menuitemradio', { name: 'Hero scene — forest.png' })
+    .getByRole('option', { name: 'Hero scene — forest.png' })
     .focus();
   await options.keyboard.press('Enter');
   await expect(options.getByLabel('Background image')).toHaveAttribute(
@@ -164,7 +164,7 @@ test('creates, follows and explicitly moves an Asset Role', async ({
   await options.getByLabel('Background image').focus();
   await options.keyboard.press('Enter');
   await options
-    .getByRole('menuitemradio', { name: 'forest.png', exact: true })
+    .getByRole('option', { name: 'forest.png', exact: true })
     .focus();
   await options.keyboard.press('Enter');
   await options.getByRole('button', { name: 'Save workflow' }).focus();
@@ -248,9 +248,8 @@ test('retires an Asset by replacing direct Workflow references', async ({
   await options.getByRole('button', { name: 'Review usage' }).click();
   await expect(options.getByText(/Replacement focus: 1 direct/)).toBeVisible();
   await options.getByRole('button', { name: 'Continue' }).click();
-  await options
-    .getByLabel('Replacement Asset')
-    .selectOption({ label: 'new.png' });
+  await options.getByLabel('Replacement Asset').click();
+  await options.getByRole('option', { name: 'new.png' }).click();
   await options.getByRole('button', { name: 'Retire asset' }).click();
   await expect(
     options.getByRole('listitem', { name: 'Image: old.png' }),

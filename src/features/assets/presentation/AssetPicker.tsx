@@ -1,7 +1,6 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 
-import { Button, ArrowDownIcon } from '@/shared';
+import { Button, ArrowDownIcon, PickerPopover } from '@/shared';
 
 import {
   assetRoleKey,
@@ -114,8 +113,8 @@ export function AssetPicker({
   return (
     <div className="asset-picker">
       <span className="field__label">{visibleLabel ?? label}</span>
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
-        <DropdownMenu.Trigger asChild>
+      <PickerPopover.Root open={open} onOpenChange={setOpen}>
+        <PickerPopover.Trigger asChild>
           <Button
             type="button"
             variant="secondary"
@@ -133,68 +132,74 @@ export function AssetPicker({
             </span>
             <ArrowDownIcon size={14} />
           </Button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            className="asset-picker__menu"
-            align="start"
-            sideOffset={4}
-            collisionPadding={16}
-          >
-            <DropdownMenu.RadioGroup
-              value={selectedToken === '' ? 'none' : selectedToken}
-              onValueChange={(token) => {
-                onChange(token === 'none' ? undefined : options.get(token));
+        </PickerPopover.Trigger>
+        <PickerPopover.Content
+          className="asset-picker__menu"
+          aria-label={label}
+          align="start"
+          sideOffset={4}
+          collisionPadding={16}
+        >
+          <PickerPopover.List aria-label={label}>
+            <PickerPopover.Item
+              selected={selectedToken === ''}
+              onSelect={() => {
+                onChange(undefined);
               }}
             >
-              <DropdownMenu.RadioItem value="none">None</DropdownMenu.RadioItem>
-              <DropdownMenu.Label className="asset-picker__group-label">
-                Choose Asset directly
-              </DropdownMenu.Label>
+              None
+            </PickerPopover.Item>
+            <PickerPopover.Group label="Choose Asset directly">
               {directAssets.map((asset) => (
-                <DropdownMenu.RadioItem
-                  value={`direct:${asset.id}`}
+                <PickerPopover.Item
+                  selected={selectedToken === `direct:${asset.id}`}
                   key={asset.id}
+                  onSelect={() => {
+                    onChange(options.get(`direct:${asset.id}`));
+                  }}
                 >
                   {asset.name}
-                </DropdownMenu.RadioItem>
+                </PickerPopover.Item>
               ))}
-              <DropdownMenu.Label className="asset-picker__group-label">
-                Follow Role
-              </DropdownMenu.Label>
+            </PickerPopover.Group>
+            <PickerPopover.Group label="Follow Role">
               {roleAssets.map(({ asset, role }) => (
-                <DropdownMenu.RadioItem
-                  value={`role:${assetRoleKey(role)}`}
+                <PickerPopover.Item
+                  selected={selectedToken === `role:${assetRoleKey(role)}`}
                   key={asset.id}
+                  onSelect={() => {
+                    onChange(options.get(`role:${assetRoleKey(role)}`));
+                  }}
                 >
                   {role} — {asset.name}
-                </DropdownMenu.RadioItem>
+                </PickerPopover.Item>
               ))}
               {unavailableRole === undefined ? null : (
-                <DropdownMenu.RadioItem value={selectedToken} disabled>
+                <PickerPopover.Item selected disabled>
                   {unavailableRole} — unavailable
-                </DropdownMenu.RadioItem>
+                </PickerPopover.Item>
               )}
-            </DropdownMenu.RadioGroup>
-            {onUpload === undefined ||
-            onSynchronizeUpload === undefined ? null : (
-              <DropdownMenu.Item
-                disabled={uploadState !== 'idle'}
-                onSelect={(event) => {
-                  event.preventDefault();
-                  inputRef.current?.click();
-                }}
-              >
-                {uploadState === 'committing'
-                  ? 'Adding…'
-                  : uploadState === 'synchronizing'
-                    ? 'Refreshing…'
-                    : `Upload new ${kind}…`}
-              </DropdownMenu.Item>
-            )}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+            </PickerPopover.Group>
+          </PickerPopover.List>
+          {onUpload === undefined ||
+          onSynchronizeUpload === undefined ? null : (
+            <Button
+              type="button"
+              variant="quiet"
+              disabled={uploadState !== 'idle'}
+              onClick={() => {
+                inputRef.current?.click();
+              }}
+            >
+              {uploadState === 'committing'
+                ? 'Adding…'
+                : uploadState === 'synchronizing'
+                  ? 'Refreshing…'
+                  : `Upload new ${kind}…`}
+            </Button>
+          )}
+        </PickerPopover.Content>
+      </PickerPopover.Root>
       {onUpload === undefined || onSynchronizeUpload === undefined ? null : (
         <div className="asset-picker__upload asset-picker__upload--hidden">
           <input

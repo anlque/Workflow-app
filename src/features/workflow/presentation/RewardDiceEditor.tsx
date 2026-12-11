@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { Button, Field, SegmentedControl, Switch } from '@/shared';
+import { Button, Field, SegmentedControl, Select, Switch } from '@/shared';
 import type { Asset } from '@/features/assets';
 import {
   AssetPicker,
@@ -152,20 +152,20 @@ export function RewardDiceEditor({
           <div className="reward-editor__configuration-fields">
             {draft.scheduleMode === 'frequency' ? (
               <>
-                <Field label="Reward after">
-                  <select
-                    className="select"
-                    value={draft.triggerPhaseType}
-                    onChange={(event) => {
-                      onTriggerPhaseTypeChange(
-                        event.target.value as RewardPhaseType,
-                      );
-                    }}
-                  >
-                    <option value="focus">Focus phases</option>
-                    <option value="break">Break phases</option>
-                  </select>
-                </Field>
+                <Select
+                  label="Reward after"
+                  value={draft.triggerPhaseType}
+                  onValueChange={onTriggerPhaseTypeChange}
+                  options={
+                    [
+                      { value: 'focus', label: 'Focus phases' },
+                      { value: 'break', label: 'Break phases' },
+                    ] satisfies readonly {
+                      value: RewardPhaseType;
+                      label: string;
+                    }[]
+                  }
+                />
                 <Field
                   label="Reward frequency"
                   hint={`Completed ${draft.triggerPhaseType} phases between rolls.`}
@@ -192,24 +192,17 @@ export function RewardDiceEditor({
                 )}
               </>
             )}
-            <Field
+            <Select
               label="Available rerolls"
               hint="Additional rolls available after the first roll."
               error={errors['reward:rerolls']}
-            >
-              <select
-                className="select"
-                value={draft.rerolls}
-                onChange={(event) => {
-                  onRerollsChange(event.target.value);
-                }}
-              >
-                <option value="0">0</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-              </select>
-            </Field>
+              value={draft.rerolls}
+              onValueChange={onRerollsChange}
+              options={['0', '1', '2', '3'].map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
             {errors['reward:sides'] === undefined ? null : (
               <p className="field__error" role="alert">
                 {errors['reward:sides']}
@@ -402,24 +395,23 @@ export function RewardDiceEditor({
                             }}
                           />
                         </Field>
-                        <Field
+                        <Select
                           label={`Reward side ${String(index + 1)} availability`}
-                        >
-                          <select
-                            className="select"
-                            value={side.availability}
-                            onChange={(event) => {
-                              onSideChange(side.key, {
-                                availability: event.target
-                                  .value as DiceSideAvailability,
-                              });
-                            }}
-                          >
-                            <option value="any">Any</option>
-                            <option value="early">Early</option>
-                            <option value="late">Late</option>
-                          </select>
-                        </Field>
+                          value={side.availability}
+                          onValueChange={(availability) => {
+                            onSideChange(side.key, { availability });
+                          }}
+                          options={
+                            [
+                              { value: 'any', label: 'Any' },
+                              { value: 'early', label: 'Early' },
+                              { value: 'late', label: 'Late' },
+                            ] satisfies readonly {
+                              value: DiceSideAvailability;
+                              label: string;
+                            }[]
+                          }
+                        />
                         <Field
                           label={`Reward side ${String(index + 1)} weight`}
                           hint="Leave every weight empty for equal odds."

@@ -6,6 +6,13 @@ import { createAsset } from '../domain/Asset';
 import { StaleAssetRetirementError } from '../application/AssetRetirementErrors';
 import { AssetRetirementDialog } from './AssetRetirementDialog';
 
+async function chooseSelect(label: string, option: string) {
+  const user = userEvent.setup();
+  screen.getByRole('combobox', { name: label }).focus();
+  await user.keyboard('{ArrowDown}');
+  await user.click(screen.getByRole('option', { name: option }));
+}
+
 const source = createAsset({
   id: 'source',
   name: 'Forest',
@@ -176,10 +183,7 @@ describe('AssetRetirementDialog', () => {
     const user = userEvent.setup();
     const { onRetire } = setup();
     await continueToChoice(user);
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Replacement Asset' }),
-      replacement.id,
-    );
+    await chooseSelect('Replacement Asset', replacement.name);
     await user.click(screen.getByRole('button', { name: 'Retire asset' }));
     expect(onRetire).toHaveBeenCalledWith(preview, {
       type: 'existing',

@@ -31,7 +31,7 @@ const roleImage = createAsset({
 async function choose(label: string, option: string) {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: label }));
-  await user.click(screen.getByRole('menuitemradio', { name: option }));
+  await user.click(screen.getByRole('option', { name: option }));
 }
 
 describe('AssetPicker', () => {
@@ -50,7 +50,7 @@ describe('AssetPicker', () => {
 
     expect(screen.queryByRole('combobox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Background image' }));
-    const menu = screen.getByRole('menu');
+    const menu = screen.getByRole('dialog', { name: 'Background image' });
     expect(menu).toBeVisible();
     expect(
       menu.closest('[data-radix-popper-content-wrapper]')?.parentElement,
@@ -75,9 +75,9 @@ describe('AssetPicker', () => {
     );
     const trigger = screen.getByRole('button', { name: 'Background' });
     await user.click(trigger);
-    await user.click(screen.getByRole('menuitemradio', { name: 'Forest' }));
+    await user.click(screen.getByRole('option', { name: 'Forest' }));
 
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Background' })).toBeNull();
     expect(trigger).toHaveFocus();
   });
 
@@ -96,14 +96,14 @@ describe('AssetPicker', () => {
     await user.click(screen.getByRole('button', { name: 'Background' }));
     await user.keyboard('{End}');
     expect(
-      screen.getByRole('menuitem', { name: 'Upload new image…' }),
+      screen.getByRole('option', { name: 'Hero scene — Meadow' }),
     ).toHaveFocus();
     await user.keyboard('{Home}');
-    expect(screen.getByRole('menuitemradio', { name: 'None' })).toHaveFocus();
+    expect(screen.getByRole('option', { name: 'None' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitemradio', { name: 'Forest' })).toHaveFocus();
+    expect(screen.getByRole('option', { name: 'Forest' })).toHaveFocus();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Background' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Background' })).toHaveFocus();
   });
   test('shows only Assets matching the requested semantic kind', async () => {
@@ -119,9 +119,9 @@ describe('AssetPicker', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Background image' }));
-    expect(screen.getByRole('menuitemradio', { name: 'Forest' })).toBeVisible();
-    expect(screen.queryByRole('menuitemradio', { name: 'Rain' })).toBeNull();
-    await user.click(screen.getByRole('menuitemradio', { name: 'Forest' }));
+    expect(screen.getByRole('option', { name: 'Forest' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Rain' })).toBeNull();
+    await user.click(screen.getByRole('option', { name: 'Forest' }));
 
     expect(onChange).toHaveBeenCalledWith({
       type: 'direct',
@@ -161,7 +161,7 @@ describe('AssetPicker', () => {
     expect(screen.getByText('Choose Asset directly')).toBeVisible();
     expect(screen.getByText('Follow Role')).toBeVisible();
     await user.click(
-      screen.getByRole('menuitemradio', { name: 'Hero scene — Meadow' }),
+      screen.getByRole('option', { name: 'Hero scene — Meadow' }),
     );
     expect(onChange).toHaveBeenCalledWith({ type: 'role', role: 'Hero scene' });
   });
@@ -233,12 +233,12 @@ describe('AssetPicker', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Background' }));
-    const unavailable = screen.getByRole('menuitemradio', {
+    const unavailable = screen.getByRole('option', {
       name: 'Hero scene — unavailable',
     });
     expect(unavailable).toBeVisible();
     expect(unavailable).toHaveAttribute('aria-disabled', 'true');
-    expect(unavailable).toHaveAttribute('aria-checked', 'true');
+    expect(unavailable).toHaveAttribute('aria-selected', 'true');
   });
 
   test.each([
@@ -292,11 +292,10 @@ describe('AssetPicker', () => {
     fireEvent.change(input, { target: { files: [file] } });
     expect(upload).toHaveBeenCalledTimes(1);
     expect(input).toBeDisabled();
-    expect(screen.getByRole('menu')).toBeVisible();
-    expect(screen.getByRole('menuitem', { name: 'Adding…' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(
+      screen.getByRole('dialog', { name: 'Background image' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
 
     finish(image);
     await waitFor(() => {
