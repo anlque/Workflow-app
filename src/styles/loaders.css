@@ -1,0 +1,35 @@
+/* LogoSpinner */
+.logo-spinner {
+    --loader-duration: 1.5s;
+    --logo-spinner-core-color: var(--color-reward-soft);
+    --logo-spinner-ring-color: var(--color-accent-soft);
+    display: block;
+    flex-shrink: 0;
+}
+
+.logo-spinner__core {
+    fill: var(--logo-spinner-core-color);
+}
+
+.logo-spinner__ring {
+    fill: none;
+    stroke: var(--logo-spinner-ring-color);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 40 10;
+    transform-origin: center;
+    animation: logo-spinner-spin var(--loader-duration) linear infinite;
+}
+
+@keyframes logo-spinner-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loader__ring {
+        animation: none;
+    }
+}
+/*--------------------------------*/

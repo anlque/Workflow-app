@@ -65,7 +65,12 @@
 
 .button--secondary:hover:not(:disabled),
 .button--quiet:hover:not(:disabled) {
-  background: var(--color-accent-soft);
+  background: var(--color-primary-soft);
+}
+
+.button--secondary .logo-spinner {
+  --logo-spinner-core-color: var(--color-reward);
+  --logo-spinner-ring-color: var(--color-primary);
 }
 
 .button--quiet {

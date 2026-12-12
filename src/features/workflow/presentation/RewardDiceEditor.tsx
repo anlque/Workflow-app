@@ -138,6 +138,8 @@ export function RewardDiceEditor({
             />
             <SegmentedControl
               label="Reward schedule"
+              variant="reward"
+              height={36}
               value={draft.scheduleMode}
               disabled={!draft.enabled}
               options={[

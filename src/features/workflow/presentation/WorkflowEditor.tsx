@@ -768,6 +768,7 @@ export function WorkflowEditor({
                             >
                               <input
                                 value={phase.name}
+                                placeholder={fallbackName}
                                 onChange={(event) => {
                                   editor.updatePhase(phase.key, {
                                     name: event.target.value,

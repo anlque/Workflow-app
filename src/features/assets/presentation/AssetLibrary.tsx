@@ -1,7 +1,14 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 
-import { Button, SegmentedControl, Select, MoreIcon } from '@/shared';
+import {
+  Button,
+  SegmentedControl,
+  Select,
+  MoreIcon,
+  PlusIcon,
+  SearchIcon,
+} from '@/shared';
 
 import {
   createAssetId,
@@ -19,6 +26,7 @@ import type { ImportAssetInput } from '../application/importAssetUseCase';
 import { AssetPreview, type AssetPreviewMetadata } from './AssetPreview';
 import { AssetRetirementDialog } from './AssetRetirementDialog';
 import { AssetRoleDialog } from './AssetRoleDialog';
+import { LogoSpinner } from '@/shared/ui/loaders/LogoSpinner.tsx';
 
 export type AssetLibraryProps = Readonly<{
   assets: readonly Asset[];
@@ -49,6 +57,9 @@ export type AssetUsageSummary = Readonly<{
 }>;
 
 type AssetKindFilter = 'all' | AssetKind;
+
+// TODO: separate huge component to modules
+// TODO: not too many useEffects?
 
 function formatBytes(value: number): string {
   if (value < 1_024) return `${String(value)} B`;
@@ -102,6 +113,7 @@ export function AssetLibrary({
   const selectedAsset =
     assets.find(({ id }) => id === selectedAssetId) ?? initialAsset;
   const normalizedQuery = query.trim().toLocaleLowerCase();
+  // TODO: make collection of assets kinds & their counts for SegmentedControl
   const filteredAssets = assets.filter(
     (asset) =>
       asset.name.toLocaleLowerCase().includes(normalizedQuery) &&
@@ -419,19 +431,6 @@ export function AssetLibrary({
           <p>Reusable images and ambient audio stored only in this browser.</p>
           <p>A Role lets Workflows follow whichever Asset owns that name.</p>
         </div>
-        <label className="button button--primary asset-upload">
-          {pending === 'import' ? 'Adding…' : 'Add asset'}
-          <input
-            ref={addAssetInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,audio/mpeg,audio/ogg,audio/wav"
-            aria-label="Add local image or audio"
-            disabled={pending === 'import'}
-            onChange={(event) => {
-              void importFile(event);
-            }}
-          />
-        </label>
       </header>
 
       {error === null || deleting !== null ? null : (
@@ -442,7 +441,22 @@ export function AssetLibrary({
 
       {assets.length === 0 ? null : (
         <div className="asset-library__toolbar">
+          <label className="button button--secondary asset-upload">
+            {pending === 'import' ? <LogoSpinner /> : <PlusIcon size={24} />}
+            <input
+              ref={addAssetInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,audio/mpeg,audio/ogg,audio/wav"
+              aria-label="Add local image or audio"
+              disabled={pending === 'import'}
+              onChange={(event) => {
+                void importFile(event);
+              }}
+            />
+          </label>
           <label className="asset-library__search">
+            {/*TODO: why do we need span here? */}
+            <SearchIcon size={18} />
             <span className="visually-hidden">Search assets</span>
             <input
               type="search"

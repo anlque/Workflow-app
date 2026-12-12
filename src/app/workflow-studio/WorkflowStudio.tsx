@@ -371,7 +371,11 @@ export function WorkflowStudio({
   // TODO: refact big chains conditional chains!!
   const studioContext =
     activeTab === 'assets'
-      ? { title: 'Asset Library', detail: 'Manage local images and audio.' }
+      ? {
+          title: 'Asset Library',
+          detail:
+            'Images and ambient audio used across your workflows. Everything stays on this device. ',
+        }
       : activeTab === 'settings'
         ? {
             title: 'Application settings',
@@ -400,7 +404,11 @@ export function WorkflowStudio({
   const editorContext = activeTab === 'workflows' && !workflowLibraryOpen;
   const managementHeading =
     activeTab === 'assets'
-      ? { title: 'Asset Library', detail: 'Manage local images and audio.' }
+      ? {
+          title: 'Asset Library',
+          detail:
+            'Images and ambient audio used across your workflows. Everything stays on this device.',
+        }
       : activeTab === 'settings'
         ? { title: 'Settings', detail: 'Appearance, audio, controls and data.' }
         : {
