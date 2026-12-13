@@ -142,6 +142,7 @@ export function AssetPicker({
         >
           <PickerPopover.List aria-label={label}>
             <PickerPopover.Item
+              indicator
               selected={selectedToken === ''}
               onSelect={() => {
                 onChange(undefined);
@@ -152,6 +153,7 @@ export function AssetPicker({
             <PickerPopover.Group label="Choose Asset directly">
               {directAssets.map((asset) => (
                 <PickerPopover.Item
+                  indicator
                   selected={selectedToken === `direct:${asset.id}`}
                   key={asset.id}
                   onSelect={() => {
@@ -165,6 +167,7 @@ export function AssetPicker({
             <PickerPopover.Group label="Follow Role">
               {roleAssets.map(({ asset, role }) => (
                 <PickerPopover.Item
+                  indicator
                   selected={selectedToken === `role:${assetRoleKey(role)}`}
                   key={asset.id}
                   onSelect={() => {
@@ -175,7 +178,7 @@ export function AssetPicker({
                 </PickerPopover.Item>
               ))}
               {unavailableRole === undefined ? null : (
-                <PickerPopover.Item selected disabled>
+                <PickerPopover.Item indicator selected disabled>
                   {unavailableRole} — unavailable
                 </PickerPopover.Item>
               )}

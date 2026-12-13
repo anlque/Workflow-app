@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { CheckIcon } from '@/shared';
 
 const PickerContext = createContext<Readonly<{ close(): void }> | null>(null);
 
@@ -127,10 +128,11 @@ function Item({
   children,
   onSelect,
   selected,
+  indicator,
   disabled,
   ...props
 }: Omit<ComponentProps<'button'>, 'onSelect'> &
-  Readonly<{ onSelect?(): void; selected?: boolean }>) {
+  Readonly<{ onSelect?(): void; selected?: boolean; indicator?: boolean }>) {
   const context = useContext(PickerContext);
   return (
     <button
@@ -148,6 +150,9 @@ function Item({
       }}
     >
       {children}
+      {selected && indicator ? (
+        <CheckIcon aria-hidden size={12} className="selected-indicator" />
+      ) : null}
     </button>
   );
 }

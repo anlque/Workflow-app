@@ -66,7 +66,6 @@ export function WorkflowModeSwitcher({
                   <CheckIcon
                     className="workflow-mode-switcher__selected-icon"
                     size={12}
-                    strokeWidth={3}
                   />
                 ) : null}
               </DropdownMenu.RadioItem>
@@ -79,7 +78,6 @@ export function WorkflowModeSwitcher({
                   <CheckIcon
                     className="workflow-mode-switcher__selected-icon"
                     size={12}
-                    strokeWidth={3}
                   />
                 ) : null}
               </DropdownMenu.RadioItem>

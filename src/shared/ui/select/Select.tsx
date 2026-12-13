@@ -80,7 +80,7 @@ export function Select<Value extends string = string>({
         >
           <RadixSelect.Value />
           <RadixSelect.Icon aria-hidden="true">
-            <ArrowDownIcon size={14} />
+            <ArrowDownIcon size={14} className="rotatable" />
           </RadixSelect.Icon>
         </RadixSelect.Trigger>
         <RadixSelect.Portal>
@@ -100,7 +100,7 @@ export function Select<Value extends string = string>({
                 >
                   <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
                   <RadixSelect.ItemIndicator className="select__indicator">
-                    <CheckIcon size={14} />
+                    <CheckIcon size={12} />
                   </RadixSelect.ItemIndicator>
                 </RadixSelect.Item>
               ))}
