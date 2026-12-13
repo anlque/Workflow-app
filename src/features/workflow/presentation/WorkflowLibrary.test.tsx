@@ -7,6 +7,13 @@ import { createWorkflow, type Workflow } from '@/features/workflow';
 
 import { WorkflowLibrary } from './WorkflowLibrary';
 
+async function chooseSelect(label: string, option: string) {
+  const user = userEvent.setup();
+  screen.getByRole('combobox', { name: label }).focus();
+  await user.keyboard('{ArrowDown}');
+  await user.click(screen.getByRole('option', { name: option }));
+}
+
 function workflow(id: string, name: string, durationSeconds = 1_500): Workflow {
   return createWorkflow({
     id,
@@ -216,10 +223,7 @@ describe('WorkflowLibrary', () => {
     await user.clear(
       screen.getByRole('searchbox', { name: 'Search workflows' }),
     );
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Sort workflows' }),
-      'name-asc',
-    );
+    await chooseSelect('Sort workflows', 'Name A–Z');
     expect(
       screen
         .getAllByRole('button', { name: /^Open /u })
@@ -230,10 +234,7 @@ describe('WorkflowLibrary', () => {
       'Open Alpha Detailed',
       'Open Zulu Detailed',
     ]);
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Sort workflows' }),
-      'name-desc',
-    );
+    await chooseSelect('Sort workflows', 'Name Z–A');
     expect(
       screen
         .getAllByRole('button', { name: /^Open /u })
@@ -254,10 +255,7 @@ describe('WorkflowLibrary', () => {
       screen.queryByRole('menuitem', { name: /Move .* (up|down)/u }),
     ).toBeNull();
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Sort workflows' }),
-      'manual',
-    );
+    await chooseSelect('Sort workflows', 'Manual order');
     await openActions(user, 'Alpha Quick');
     expect(
       screen.getByRole('menuitem', { name: 'Move Alpha Quick down' }),

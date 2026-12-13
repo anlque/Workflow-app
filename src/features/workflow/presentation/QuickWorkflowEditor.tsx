@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 
 import { assetRoleKey, type Asset, type AssetId } from '@/features/assets';
@@ -41,6 +48,7 @@ import {
   validateQuickWorkflowDraft,
   type QuickEnvironmentDraft,
 } from './useQuickWorkflowEditor';
+import type { WorkflowEditorSaveHandle } from './WorkflowEditorSaveHandle';
 
 export type QuickWorkflowEditorProps = Readonly<{
   workflowId: string;
@@ -63,21 +71,27 @@ export type QuickWorkflowEditorProps = Readonly<{
 
 type PhaseKey = 'focus' | 'shortBreak' | 'longBreak';
 
-export function QuickWorkflowEditor({
-  workflowId,
-  workflow,
-  assets,
-  onSave,
-  onConvert,
-  onConvertNew,
-  onSynchronizeConversion,
-  onUploadAsset,
-  onSynchronizeAssetUpload,
-  loadAssetBlob = () => Promise.resolve(null),
-  createObjectUrl = () => '',
-  revokeObjectUrl = () => undefined,
-  onDirtyChange,
-}: QuickWorkflowEditorProps) {
+export const QuickWorkflowEditor = forwardRef<
+  WorkflowEditorSaveHandle,
+  QuickWorkflowEditorProps
+>(function QuickWorkflowEditor(
+  {
+    workflowId,
+    workflow,
+    assets,
+    onSave,
+    onConvert,
+    onConvertNew,
+    onSynchronizeConversion,
+    onUploadAsset,
+    onSynchronizeAssetUpload,
+    loadAssetBlob = () => Promise.resolve(null),
+    createObjectUrl = () => '',
+    revokeObjectUrl = () => undefined,
+    onDirtyChange,
+  }: QuickWorkflowEditorProps,
+  ref,
+) {
   const readDrawerModal = (): boolean => {
     const matchMedia = Reflect.get(window, 'matchMedia') as
       typeof window.matchMedia | undefined;
@@ -96,6 +110,9 @@ export function QuickWorkflowEditor({
   const [conversionCommitted, setConversionCommitted] = useState(false);
   const [conversionError, setConversionError] = useState<string | null>(null);
   const saveStatusTimer = useRef<number | undefined>(undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  const workflowNameInputRef = useRef<HTMLInputElement>(null);
+  const saveErrorRef = useRef<HTMLParagraphElement>(null);
   const rewardInputs = useRef(new Map<string, HTMLInputElement>());
   const pendingRewardFocus = useRef<string | null>(null);
   const rhythm = createQuickRhythmPresentation({
@@ -381,10 +398,19 @@ export function QuickWorkflowEditor({
     closeRewardDrawer();
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const result = validateQuickWorkflowDraft(editor.draft);
     if (!result.valid) {
       setErrors(result.errors);
+      window.setTimeout(() => {
+        if (result.errors['name'] !== undefined) {
+          workflowNameInputRef.current?.focus();
+        } else {
+          formRef.current
+            ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+            ?.focus();
+        }
+      }, 0);
       const rewardErrorKey = firstRewardErrorFocusKey(result.errors);
       if (rewardErrorKey !== null) {
         if (drawerOpen) rewardInputs.current.get(rewardErrorKey)?.focus();
@@ -393,7 +419,7 @@ export function QuickWorkflowEditor({
           openRewardDrawer();
         }
       }
-      return;
+      return false;
     }
     setErrors({});
     setSaveError(null);
@@ -407,12 +433,17 @@ export function QuickWorkflowEditor({
         setSaved(false);
         saveStatusTimer.current = undefined;
       }, 3_000);
+      return true;
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : 'Saving failed.');
+      window.setTimeout(() => saveErrorRef.current?.focus(), 0);
+      return false;
     } finally {
       setSaving(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({ save }));
 
   async function convert() {
     setConversionError(null);
@@ -454,6 +485,7 @@ export function QuickWorkflowEditor({
       onOpenChange={setDrawerOpen}
     >
       <form
+        ref={formRef}
         id={formId}
         className="quick-setup"
         data-reward-drawer-open={drawerOpen ? 'true' : 'false'}
@@ -507,7 +539,12 @@ export function QuickWorkflowEditor({
           </p>
         )}
         {saveError === null ? null : (
-          <p className="feedback feedback--error" role="alert">
+          <p
+            ref={saveErrorRef}
+            className="feedback feedback--error"
+            role="alert"
+            tabIndex={-1}
+          >
             {saveError}
           </p>
         )}
@@ -515,6 +552,7 @@ export function QuickWorkflowEditor({
           <div className="workflow-editor-chrome__identity quick-setup__identity">
             <Field label="Workflow name" error={errors['name']}>
               <input
+                ref={workflowNameInputRef}
                 form={formId}
                 placeholder="Enter workflow name"
                 value={editor.draft.name}
@@ -1056,4 +1094,4 @@ export function QuickWorkflowEditor({
       </form>
     </RadixDialog.Root>
   );
-}
+});

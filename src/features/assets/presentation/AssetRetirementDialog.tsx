@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button, Dialog, Field } from '@/shared';
+import { Button, Dialog, Field, Select } from '@/shared';
 
 import type { Asset, AssetId } from '../domain/Asset';
 import type {
@@ -288,21 +288,18 @@ export function AssetRetirementDialog({
               Use an existing Asset
             </label>
             {choice === 'existing' ? (
-              <Field label="Replacement Asset">
-                <select
-                  value={replacementId}
-                  onChange={(event) => {
-                    setReplacementId(event.target.value);
-                  }}
-                >
-                  <option value="">Choose an Asset</option>
-                  {candidates.map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <Select
+                label="Replacement Asset"
+                value={replacementId}
+                onValueChange={setReplacementId}
+                options={[
+                  { value: '', label: 'Choose an Asset' },
+                  ...candidates.map((candidate) => ({
+                    value: candidate.id,
+                    label: candidate.name,
+                  })),
+                ]}
+              />
             ) : null}
             <label className="asset-retirement__choice">
               <input

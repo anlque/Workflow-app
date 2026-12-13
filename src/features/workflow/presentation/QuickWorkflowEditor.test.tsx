@@ -18,7 +18,7 @@ import { QuickWorkflowEditor } from './QuickWorkflowEditor';
 async function chooseAsset(label: string, option: string) {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: label }));
-  await user.click(screen.getByRole('menuitemradio', { name: option }));
+  await user.click(screen.getByRole('option', { name: option }));
 }
 
 describe('QuickWorkflowEditor', () => {

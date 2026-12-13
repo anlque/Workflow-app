@@ -22,7 +22,7 @@ export async function selectAssetPickerOption(
   option: string,
 ): Promise<void> {
   await page.getByRole('button', { name: label }).click();
-  await page.getByRole('menuitemradio', { name: option }).click();
+  await page.getByRole('option', { name: option }).click();
 }
 
 export async function openNewWorkflow(page: Page): Promise<void> {

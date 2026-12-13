@@ -481,17 +481,12 @@ export function AssetLibrary({
           <Select
             label="Filter Assets by Role"
             value={roleFilter}
-            onChange={(event) => {
-              setRoleFilter(event.currentTarget.value);
-            }}
-          >
-            <option value="all">All roles</option>
-            {roles.map(([key, role]) => (
-              <option key={key} value={key}>
-                {role}
-              </option>
-            ))}
-          </Select>
+            onValueChange={setRoleFilter}
+            options={[
+              { value: 'all', label: 'All roles' },
+              ...roles.map(([key, role]) => ({ value: key, label: role })),
+            ]}
+          />
         </div>
       )}
 

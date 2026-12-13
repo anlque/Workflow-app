@@ -77,7 +77,14 @@ async function openPhaseActions(
 async function chooseAsset(label: string, option: string) {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: label }));
-  await user.click(screen.getByRole('menuitemradio', { name: option }));
+  await user.click(screen.getByRole('option', { name: option }));
+}
+
+async function chooseSelect(label: string, option: string) {
+  const user = userEvent.setup();
+  screen.getByRole('combobox', { name: label }).focus();
+  await user.keyboard('{ArrowDown}');
+  await user.click(screen.getByRole('option', { name: option }));
 }
 
 describe('WorkflowEditor', () => {
@@ -1605,7 +1612,7 @@ describe('WorkflowEditor', () => {
     await user.click(
       screen.getByRole('button', { name: /^Select Phase 2 ·/u }),
     );
-    await user.selectOptions(screen.getByLabelText('Phase 2 type'), 'break');
+    await chooseSelect('Phase 2 type', 'Break');
     const actions = await openPhaseActions(user, 'Phase 2');
     await user.click(
       within(actions.menu).getByRole('menuitem', { name: 'Move Phase 2 up' }),
@@ -1999,7 +2006,7 @@ describe('WorkflowEditor', () => {
     await user.type(screen.getByLabelText('Workflow name'), 'Deep work');
     await user.click(screen.getByRole('tab', { name: 'Reward Dice' }));
     await user.click(screen.getByLabelText('Enable Reward Dice'));
-    await user.selectOptions(screen.getByLabelText('Reward after'), 'break');
+    await chooseSelect('Reward after', 'Break phases');
     await user.type(screen.getByLabelText('Reward side 1 icon'), '☕');
     await user.type(screen.getByLabelText('Reward side 1 title'), 'Tea');
     await user.click(
@@ -2427,7 +2434,7 @@ describe('WorkflowEditor', () => {
     await user.type(screen.getByLabelText('Workflow name'), 'Deep work');
     await user.click(screen.getByRole('tab', { name: 'Reward Dice' }));
     await user.click(screen.getByLabelText('Enable Reward Dice'));
-    await user.selectOptions(screen.getByLabelText('Available rerolls'), '3');
+    await chooseSelect('Available rerolls', '3');
     await user.type(screen.getByLabelText('Reward side 1 icon'), '☕');
     await user.type(screen.getByLabelText('Reward side 1 title'), 'Tea');
     await user.click(

@@ -308,17 +308,18 @@ export function WorkflowLibrary({
             {String(renderedWorkflowCount)}{' '}
             {renderedWorkflowCount === 1 ? 'workflow' : 'workflows'}
           </span>
-          <Select
+          <Select<WorkflowSort>
             label="Sort workflows"
             value={sort}
-            onChange={(event) => {
-              setSort(event.currentTarget.value as WorkflowSort);
-            }}
-          >
-            <option value="manual">Manual order</option>
-            <option value="name-asc">Name A–Z</option>
-            <option value="name-desc">Name Z–A</option>
-          </Select>
+            onValueChange={setSort}
+            options={
+              [
+                { value: 'manual', label: 'Manual order' },
+                { value: 'name-asc', label: 'Name A–Z' },
+                { value: 'name-desc', label: 'Name Z–A' },
+              ] satisfies readonly { value: WorkflowSort; label: string }[]
+            }
+          />
         </div>
       </div>
 

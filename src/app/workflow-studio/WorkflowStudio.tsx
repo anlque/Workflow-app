@@ -1,12 +1,6 @@
-import * as Popover from '@radix-ui/react-popover';
 import * as Tabs from '@radix-ui/react-tabs';
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import {
   type Asset,
@@ -29,6 +23,7 @@ import {
   StoredIcon,
   EnterIcon,
   OpenIcon,
+  PickerPopover,
 } from '@/shared';
 import type { DocumentPreferences } from '@/app/document-preferences/DocumentPreferences';
 import { useDocumentPreferences } from '@/app/document-preferences/useDocumentPreferences';
@@ -51,6 +46,7 @@ import {
   WorkflowEditorChromeTarget,
   WorkflowLibrary,
   type AssetReferenceTransform,
+  type WorkflowEditorSaveHandle,
 } from '@/features/workflow/studio';
 
 import { WorkflowStudioShell } from './WorkflowStudioShell';
@@ -173,12 +169,15 @@ export function WorkflowStudio({
   const [operationError, setOperationError] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState(false);
   const [navigatingToFocus, setNavigatingToFocus] = useState(false);
+  const [savingBeforeNavigation, setSavingBeforeNavigation] = useState(false);
   const [workflowSwitcherOpen, setWorkflowSwitcherOpen] = useState(false);
   const [workflowSearch, setWorkflowSearch] = useState('');
   const duplicatePending = useRef(false);
   const focusNavigationPending = useRef(false);
   const workflowSwitcherTriggerRef = useRef<HTMLButtonElement>(null);
   const workflowSwitcherSearchRef = useRef<HTMLInputElement>(null);
+  const activeEditorRef = useRef<WorkflowEditorSaveHandle>(null);
+  const saveBeforeNavigationPending = useRef(false);
   const pendingNavigationFocus = useRef<(() => void) | null>(null);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const pendingRoleTransform = useRef<AssetReferenceTransform | undefined>(
@@ -306,6 +305,31 @@ export function WorkflowStudio({
     queueMicrotask(() => restoreFocus?.());
   }
 
+  async function saveAndLeave(): Promise<void> {
+    if (saveBeforeNavigationPending.current) return;
+    saveBeforeNavigationPending.current = true;
+    setSavingBeforeNavigation(true);
+    try {
+      const action = pendingNavigation;
+      const saved = await activeEditorRef.current?.save();
+      if (saved === true) {
+        flushSync(() => {
+          setQuickDirty(false);
+          setDetailedDirty(false);
+          setPendingNavigation(null);
+        });
+        pendingNavigationFocus.current = null;
+        action?.();
+      } else {
+        setPendingNavigation(null);
+        pendingNavigationFocus.current = null;
+      }
+    } finally {
+      saveBeforeNavigationPending.current = false;
+      setSavingBeforeNavigation(false);
+    }
+  }
+
   function selectTab(tab: Tab): void {
     navigate(
       () => {
@@ -319,27 +343,6 @@ export function WorkflowStudio({
       },
       () => tabRefs.current.get(activeTab)?.focus(),
     );
-  }
-
-  function handleWorkflowMenuKey(event: KeyboardEvent<HTMLDivElement>): void {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>(
-        '[role="menuitemradio"]:not(:disabled)',
-      ),
-    );
-    if (items.length === 0) return;
-    event.preventDefault();
-    const current = items.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : event.key === 'ArrowDown'
-            ? (current + 1 + items.length) % items.length
-            : (current - 1 + items.length) % items.length;
-    items[next]?.focus();
   }
 
   const assetUsageSummaries = useMemo(
@@ -427,18 +430,17 @@ export function WorkflowStudio({
         assetCount={snapshot.assets.length}
         railContext={
           editorContext ? (
-            <Popover.Root
+            <PickerPopover.Root
               open={workflowSwitcherOpen}
               onOpenChange={setWorkflowSwitcherOpen}
             >
               <div className="workflow-switcher">
-                <Popover.Trigger asChild>
+                <PickerPopover.Trigger asChild>
                   <Button
                     ref={workflowSwitcherTriggerRef}
                     className="workflow-studio-shell__workflow-switcher"
                     variant="secondary"
                     aria-label="Switch workflow"
-                    aria-haspopup="menu"
                   >
                     <span>
                       <strong>{studioContext.title}</strong>
@@ -446,38 +448,36 @@ export function WorkflowStudio({
                     </span>
                     <ArrowDownIcon size={16} strokeWidth={3} />
                   </Button>
-                </Popover.Trigger>
-                <Popover.Portal>
-                  <Popover.Content
-                    aria-label="Choose workflow"
-                    className="workflow-switcher__menu workflow-switcher__menu--portal"
-                    role="menu"
-                    align="start"
-                    sideOffset={8}
-                    collisionPadding={16}
-                    onOpenAutoFocus={(event) => {
-                      event.preventDefault();
-                      workflowSwitcherSearchRef.current?.focus();
-                    }}
-                    onCloseAutoFocus={(event) => {
-                      event.preventDefault();
-                      workflowSwitcherTriggerRef.current?.focus();
-                    }}
-                    onKeyDown={handleWorkflowMenuKey}
-                  >
-                    <label className="workflow-switcher__search">
-                      <span className="visually-hidden">Search workflows</span>
-                      <SearchIcon size={14} />
-                      <input
-                        ref={workflowSwitcherSearchRef}
-                        placeholder="Search workflows"
-                        value={workflowSearch}
-                        onChange={(event) => {
-                          setWorkflowSearch(event.target.value);
-                        }}
-                      />
-                    </label>
-                    {/*TODO: show no data label when no corresponding workflows found */}
+                </PickerPopover.Trigger>
+                <PickerPopover.Content
+                  aria-label="Choose workflow"
+                  className="workflow-switcher__menu workflow-switcher__menu--portal"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={16}
+                  onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    workflowSwitcherSearchRef.current?.focus();
+                  }}
+                  onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    workflowSwitcherTriggerRef.current?.focus();
+                  }}
+                >
+                  <label className="workflow-switcher__search">
+                    <span className="visually-hidden">Search workflows</span>
+                    <SearchIcon size={14} />
+                    <input
+                      ref={workflowSwitcherSearchRef}
+                      placeholder="Search workflows"
+                      value={workflowSearch}
+                      onChange={(event) => {
+                        setWorkflowSearch(event.target.value);
+                      }}
+                    />
+                  </label>
+                  {/*TODO: show no data label when no corresponding workflows found */}
+                  <PickerPopover.List aria-label="Workflows">
                     {(['quick', 'detailed'] as const).map((mode) => {
                       const values = snapshot.workflows.filter(
                         (workflow) =>
@@ -489,20 +489,18 @@ export function WorkflowStudio({
                             ),
                       );
                       return values.length === 0 ? null : (
-                        <div className="workflow-switcher__group" key={mode}>
-                          <p>
-                            {mode === 'quick'
-                              ? 'Quick setup'
-                              : 'Detailed setup'}
-                          </p>
+                        <PickerPopover.Group
+                          className="workflow-switcher__group"
+                          label={
+                            mode === 'quick' ? 'Quick setup' : 'Detailed setup'
+                          }
+                          key={mode}
+                        >
                           {values.map((workflow) => (
-                            <button
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={workflow.id === selectedWorkflowId}
+                            <PickerPopover.Item
+                              selected={workflow.id === selectedWorkflowId}
                               key={workflow.id}
-                              onClick={() => {
-                                setWorkflowSwitcherOpen(false);
+                              onSelect={() => {
                                 navigate(() => {
                                   setQuickDirty(false);
                                   setDetailedDirty(false);
@@ -516,15 +514,15 @@ export function WorkflowStudio({
                               {workflow.id !== selectedWorkflowId ? (
                                 <OpenIcon size={12} />
                               ) : null}
-                            </button>
+                            </PickerPopover.Item>
                           ))}
-                        </div>
+                        </PickerPopover.Group>
                       );
                     })}
-                  </Popover.Content>
-                </Popover.Portal>
+                  </PickerPopover.List>
+                </PickerPopover.Content>
               </div>
-            </Popover.Root>
+            </PickerPopover.Root>
           ) : null
         }
         topBar={
@@ -575,7 +573,9 @@ export function WorkflowStudio({
                   fontWeight: 'var(--font-weight-medium)',
                 }}
                 onClick={() => {
-                  void navigateToFocus();
+                  navigate(() => {
+                    void navigateToFocus();
+                  });
                 }}
               >
                 Focus
@@ -740,6 +740,7 @@ export function WorkflowStudio({
                   (selectedWorkflow === undefined &&
                     newWorkflowMode === 'quick') ? (
                   <QuickWorkflowEditor
+                    ref={activeEditorRef}
                     key={selectedWorkflow?.id ?? newWorkflowId ?? 'new'}
                     workflowId={
                       selectedWorkflow?.id ??
@@ -829,6 +830,7 @@ export function WorkflowStudio({
                   />
                 ) : (
                   <WorkflowEditor
+                    ref={activeEditorRef}
                     key={selectedWorkflow?.id ?? newWorkflowId ?? 'new'}
                     workflowId={
                       selectedWorkflow?.id ??
@@ -852,11 +854,7 @@ export function WorkflowStudio({
                               setNewDetailedWorkflow(null);
                               setNewWorkflowMode('quick');
                             };
-                            if (detailedDirty) {
-                              setPendingNavigation(() => switchMode);
-                            } else {
-                              switchMode();
-                            }
+                            navigate(switchMode);
                           },
                         }
                       : {})}
@@ -1020,17 +1018,24 @@ export function WorkflowStudio({
         </Tabs.Content>
         <Dialog
           open={pendingNavigation !== null}
-          title="Discard changes?"
+          title="Save changes?"
           onCancel={() => {
+            if (savingBeforeNavigation) {
+              return;
+            }
             setPendingNavigation(null);
             restorePendingNavigationFocus();
           }}
         >
-          <p>Your unsaved Workflow changes will be lost.</p>
+          <p>Save your Workflow changes before leaving this editor.</p>
           <div className="dialog__actions">
             <Button
               variant="secondary"
+              disabled={savingBeforeNavigation}
               onClick={() => {
+                if (savingBeforeNavigation) {
+                  return;
+                }
                 setPendingNavigation(null);
                 restorePendingNavigationFocus();
               }}
@@ -1038,17 +1043,14 @@ export function WorkflowStudio({
               Stay
             </Button>
             <Button
-              variant="danger"
+              variant="primary"
+              pending={savingBeforeNavigation}
+              pendingLabel="Saving…"
               onClick={() => {
-                const action = pendingNavigation;
-                setPendingNavigation(null);
-                setQuickDirty(false);
-                setDetailedDirty(false);
-                pendingNavigationFocus.current = null;
-                action?.();
+                void saveAndLeave();
               }}
             >
-              Discard changes
+              Save and leave
             </Button>
           </div>
         </Dialog>
