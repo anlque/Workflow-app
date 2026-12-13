@@ -186,8 +186,12 @@ describe('WorkflowStudio', () => {
     const trigger = await screen.findByRole('button', {
       name: 'Switch workflow',
     });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     await user.click(trigger);
     const switcher = screen.getByRole('dialog', { name: 'Choose workflow' });
+    expect(
+      within(switcher).getByRole('listbox', { name: 'Workflows' }),
+    ).toBeVisible();
     expect(
       switcher.closest('[data-radix-popper-content-wrapper]')?.parentElement,
     ).toBe(document.body);
@@ -1356,12 +1360,27 @@ describe('WorkflowStudio', () => {
     await user.click(saveAndLeave);
 
     expect(saveWorkflow).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole('dialog', { name: 'Save changes?' });
+    const stay = within(dialog).getByRole('button', { name: 'Stay' });
+    expect(dialog).toBeVisible();
+    expect(saveAndLeave).toBeDisabled();
+    expect(saveAndLeave).toHaveAttribute('aria-busy', 'true');
+    expect(stay).toBeDisabled();
+
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await user.click(stay);
+
+    expect(dialog).toBeVisible();
+    expect(saveAndLeave).toBeDisabled();
+    expect(saveWorkflow).toHaveBeenCalledOnce();
     expect(screen.queryByRole('heading', { name: 'Asset Library' })).toBeNull();
 
     deferredSave.resolve(undefined);
     expect(
       await screen.findByRole('heading', { name: 'Asset Library' }),
     ).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Save changes?' })).toBeNull();
+    expect(saveWorkflow).toHaveBeenCalledOnce();
   });
 
   test('guards Focus navigation and leaves validation errors in the editor', async () => {

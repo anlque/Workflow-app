@@ -1,5 +1,6 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import {
   type Asset,
@@ -310,13 +311,18 @@ export function WorkflowStudio({
     setSavingBeforeNavigation(true);
     try {
       const action = pendingNavigation;
-      setPendingNavigation(null);
-      pendingNavigationFocus.current = null;
       const saved = await activeEditorRef.current?.save();
       if (saved === true) {
-        setQuickDirty(false);
-        setDetailedDirty(false);
+        flushSync(() => {
+          setQuickDirty(false);
+          setDetailedDirty(false);
+          setPendingNavigation(null);
+        });
+        pendingNavigationFocus.current = null;
         action?.();
+      } else {
+        setPendingNavigation(null);
+        pendingNavigationFocus.current = null;
       }
     } finally {
       saveBeforeNavigationPending.current = false;
@@ -427,7 +433,6 @@ export function WorkflowStudio({
                     className="workflow-studio-shell__workflow-switcher"
                     variant="secondary"
                     aria-label="Switch workflow"
-                    aria-haspopup="listbox"
                   >
                     <span>
                       <strong>{studioContext.title}</strong>
@@ -1007,6 +1012,9 @@ export function WorkflowStudio({
           open={pendingNavigation !== null}
           title="Save changes?"
           onCancel={() => {
+            if (savingBeforeNavigation) {
+              return;
+            }
             setPendingNavigation(null);
             restorePendingNavigationFocus();
           }}
@@ -1015,7 +1023,11 @@ export function WorkflowStudio({
           <div className="dialog__actions">
             <Button
               variant="secondary"
+              disabled={savingBeforeNavigation}
               onClick={() => {
+                if (savingBeforeNavigation) {
+                  return;
+                }
                 setPendingNavigation(null);
                 restorePendingNavigationFocus();
               }}
