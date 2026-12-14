@@ -438,7 +438,7 @@ export function WorkflowStudio({
                       <strong>{studioContext.title}</strong>
                       <small>Switch workflow</small>
                     </span>
-                    <ArrowDownIcon size={16} strokeWidth={3} />
+                    <ArrowDownIcon size={14} strokeWidth={3} />
                   </Button>
                 </PickerPopover.Trigger>
                 <PickerPopover.Content

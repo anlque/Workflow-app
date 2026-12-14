@@ -2921,7 +2921,10 @@
 }
 
 .workflow-studio-shell__brand-name {
-  font: inherit;
+  font-family: var(--font-family-istok-web), sans-serif;
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-26);
+  line-height: 1;
 }
 
 .workflow-studio-shell__nav-container {

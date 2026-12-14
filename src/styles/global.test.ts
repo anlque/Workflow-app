@@ -1,8 +1,11 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 import { describe, expect, test } from 'vitest';
 
 const globalStylesheetUrl = new URL('./global.css', import.meta.url);
+const fontsStylesheetUrl = new URL('./fonts.css', import.meta.url);
+const tokensStylesheetUrl = new URL('./tokens.css', import.meta.url);
+const publicFontsUrl = new URL('../../public/fonts/', import.meta.url);
 const importPattern = /@import\s+(['"])([^'"]+)\1\s*;/gu;
 
 function resolveStylesheet(
@@ -218,6 +221,7 @@ describe('visual foundation', () => {
     );
     expect(imports).toEqual([
       'tailwindcss',
+      './fonts.css',
       './tokens.css',
       './base.css',
       './focus.css',
@@ -392,6 +396,55 @@ describe('visual foundation', () => {
     expect(stylesheet).toMatch(
       /@media \(max-width: 34rem\)[\s\S]*?\.side-panel-header\s*\{[^}]*flex-direction: row;/u,
     );
+  });
+
+  test('self-hosts the approved Inter and Istok Web font families', () => {
+    const fonts = readFileSync(fontsStylesheetUrl, 'utf8');
+    const tokens = readFileSync(tokensStylesheetUrl, 'utf8');
+
+    expect(fonts).toMatch(
+      /font-family:\s*'Inter';[\s\S]*?font-style:\s*normal;[\s\S]*?font-weight:\s*100 900;[\s\S]*?font-display:\s*swap;[\s\S]*?url\('\/fonts\/InterVariable\.woff2'\) format\('woff2'\)/u,
+    );
+    expect(fonts).toMatch(
+      /font-family:\s*'Istok Web';[\s\S]*?font-weight:\s*400;[\s\S]*?font-display:\s*swap;/u,
+    );
+    expect(fonts).toMatch(
+      /font-family:\s*'Istok Web';[\s\S]*?font-weight:\s*700;[\s\S]*?font-display:\s*swap;/u,
+    );
+    expect(fonts).not.toMatch(/https?:\/\//u);
+    for (const source of [
+      'InterVariable.woff2',
+      'IstokWeb-Regular-cyrillic.woff2',
+      'IstokWeb-Regular-latin.woff2',
+      'IstokWeb-Bold-cyrillic.woff2',
+      'IstokWeb-Bold-latin.woff2',
+    ]) {
+      expect(fonts).toContain(`url('/fonts/${source}') format('woff2')`);
+    }
+
+    const normalizedTokens = tokens.replace(/\s+/gu, ' ');
+    expect(normalizedTokens).toContain(
+      "--font-family-inter: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;",
+    );
+    expect(normalizedTokens).toContain(
+      "--font-family-istok-web: 'Istok Web', var(--font-family-inter);",
+    );
+    expect(declarationsFor(':root')).toContain(
+      'font-family: var(--font-family-inter);',
+    );
+
+    for (const asset of [
+      'InterVariable.woff2',
+      'IstokWeb-Regular-cyrillic.woff2',
+      'IstokWeb-Regular-latin.woff2',
+      'IstokWeb-Bold-cyrillic.woff2',
+      'IstokWeb-Bold-latin.woff2',
+      'OFL-Inter.txt',
+      'OFL-Istok-Web.txt',
+      'README.md',
+    ]) {
+      expect(existsSync(new URL(asset, publicFontsUrl)), asset).toBe(true);
+    }
   });
 
   test('preserves button variants during pending and distinguishes disabled', () => {

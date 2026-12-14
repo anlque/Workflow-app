@@ -11,6 +11,7 @@ body {
   min-width: 0;
   min-height: 100vh;
   font-size: var(--font-size-body-large);
+  font-family: var(--font-family-inter), sans-serif;
   line-height: var(--line-height-body);
   background: var(--color-canvas);
 }
