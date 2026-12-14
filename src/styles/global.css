@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 /* Ordered ownership layers; keep this file as the single document entrypoint. */
+@import './fonts.css';
 @import './tokens.css';
 @import './base.css';
 @import './focus.css';
