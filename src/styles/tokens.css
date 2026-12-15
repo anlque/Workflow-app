@@ -11,8 +11,10 @@
   --color-primary: #2f7b5c;
   --color-primary-hover: color-mix(in srgb, var(--color-primary), #102219 14%);
   --color-primary-active: color-mix(in srgb, var(--color-primary), #102219 24%);
+  --color-reward-hover: color-mix(in srgb, var(--color-reward), #102219 14%);
+  --color-reward-active: color-mix(in srgb, var(--color-reward), #102219 24%);
   --color-primary-foreground: #edf7f1;
-  --color-primary-soft: #c3e9c2;
+  --color-primary-soft: #C2E9D3;
   --color-growth: #78c29b;
   --color-reward: #d88a2c;
   --color-danger: #b85c4b;
@@ -21,6 +23,7 @@
   --color-reward-surface: #fff0dc;
   --color-reward-surface-muted: #F7F3ED;
   --color-reward-soft: #ffd296;
+  --color-reward-light: #FFECD2;
   --color-reward-border: #e2dcd5;
   --color-reward-muted: #767066;
   --color-reward-foreground: #814d0f;
@@ -45,6 +48,7 @@
   --font-size-body: 0.875rem;
   --font-size-15: 0.938rem;
   --font-size-body-large: 1rem;
+  --font-size-22: 1.375rem;
   --font-size-subtitle: 1.5rem;
   --font-size-26: 1.625rem;
   --font-size-title: 1.75rem;
@@ -55,6 +59,7 @@
   --space-2: 0.5rem;
   --space-2_5: 0.625rem;
   --space-3: 0.75rem;
+  --space-3_5: 0.875rem;
   --space-4: 1rem;
   --space-4_5: 1.125rem;
   --space-5: 1.5rem;
@@ -86,7 +91,7 @@
   --color-accent-hover: var(--color-primary-hover);
   --color-accent-soft: var(--color-primary-soft);
   --color-focus: var(--color-focus-ring);
-  font-family: var(--font-family-inter);
+  font-family: var(--font-family-inter) sans-serif;
   color: var(--color-ink);
   background: var(--color-canvas);
 }
@@ -107,6 +112,8 @@
   --color-primary: #78c29b;
   --color-primary-hover: color-mix(in srgb, var(--color-primary), white 12%);
   --color-primary-active: color-mix(in srgb, var(--color-primary), #102219 12%);
+  --color-reward-hover: color-mix(in srgb, var(--color-reward), white 12%);
+  --color-reward-active: color-mix(in srgb, var(--color-reward), #102219 12%);
   --color-primary-foreground: #102219;
   --color-primary-soft: #315844;
   --color-growth: #9bdab7;
@@ -117,6 +124,7 @@
   --color-reward-surface: #332619;
   --color-reward-surface-muted: #433b32;
   --color-reward-soft: #5a3b18;
+  --color-reward-light: #6c4a23;
   --color-reward-border: #70502a;
   --color-reward-muted: #d5b894;
   --color-reward-foreground: #ffd5a0;

@@ -32,7 +32,7 @@ function normalizedChanceLabels(weights: readonly number[]): readonly string[] {
       roundedUnits[target.index] = (roundedUnits[target.index] ?? 0) + 1;
     }
   }
-  return roundedUnits.map((units) => `${formatChance(units / 10)}% chance`);
+  return roundedUnits.map((units) => `${formatChance(units / 10)}%`);
 }
 
 export function normalizeRewardWeights(
@@ -65,7 +65,7 @@ export function formatRewardWeightPresentation(
       sides: normalized.map((_, index) => {
         const chance = chances[index];
         if (chance === undefined) throw new Error('Missing Reward chance.');
-        return `Equal weight · ${chance}`;
+        return `${chance}`;
       }),
     };
   }
@@ -85,10 +85,10 @@ export function formatRewardWeightPresentation(
   const chances = normalizedChanceLabels(values);
   return {
     summary: 'Total chance 100%',
-    sides: normalized.map((weight, index) => {
+    sides: normalized.map((_, index) => {
       const chance = chances[index];
       if (chance === undefined) throw new Error('Missing Reward chance.');
-      return `Weight ${weight} · ${chance}`;
+      return chance;
     }),
   };
 }

@@ -20,6 +20,7 @@ export type SelectProps<Value extends string = string> = Readonly<{
   disabled?: boolean;
   id?: string;
   className?: string;
+  colorScheme?: 'default' | 'reward';
   name?: string;
   'aria-describedby'?: string;
 }>;
@@ -35,6 +36,7 @@ export function Select<Value extends string = string>({
   disabled,
   id,
   className,
+  colorScheme = 'default',
   name,
   'aria-describedby': ariaDescribedBy,
 }: SelectProps<Value>) {
@@ -51,7 +53,7 @@ export function Select<Value extends string = string>({
     .join(' ');
 
   return (
-    <div className="field">
+    <div className="field" data-color-scheme={colorScheme}>
       <label className="field__label" id={`${controlId}-label`}>
         {label}
       </label>
@@ -90,7 +92,10 @@ export function Select<Value extends string = string>({
             sideOffset={4}
             collisionPadding={16}
           >
-            <RadixSelect.Viewport className="select__viewport">
+            <RadixSelect.Viewport
+              className="select__viewport"
+              data-color-scheme={colorScheme}
+            >
               {options.map((option) => (
                 <RadixSelect.Item
                   className="select__item"

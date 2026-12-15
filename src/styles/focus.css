@@ -20,7 +20,7 @@
   --color-primary-hover: #3b8968;
   --color-primary-active: #245f47;
   --color-primary-foreground: #ffffff;
-  --color-primary-soft: #c2e9d3;
+  --color-primary-soft: #C2E9D3;
   --color-growth: #78c29b;
   --color-reward: #d88a2c;
   --color-danger: #b85c4b;
@@ -637,7 +637,7 @@
     rgb(0 64 31 / 28%) 72%,
     transparent 100%
   );
-  filter: blur(clamp(2px, 0.42vw, 8px));
+  /*filter: blur(clamp(2px, 0.42vw, 8px));*/
 }
 
 .reward-dice-stage__icon {

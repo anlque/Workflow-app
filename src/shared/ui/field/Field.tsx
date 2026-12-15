@@ -12,9 +12,17 @@ export type FieldProps = Readonly<{
   hint?: ReactNode;
   error?: ReactNode;
   className?: string;
+  colorScheme?: 'default' | 'reward';
 }>;
 
-export function Field({ label, children, hint, error, className }: FieldProps) {
+export function Field({
+  label,
+  children,
+  hint,
+  error,
+  className,
+  colorScheme = 'default',
+}: FieldProps) {
   const generatedId = useId();
   const controlId = children.props.id ?? generatedId;
   const hintId = `${controlId}-hint`;
@@ -28,7 +36,10 @@ export function Field({ label, children, hint, error, className }: FieldProps) {
     .join(' ');
 
   return (
-    <div className={['field', className].filter(Boolean).join(' ')}>
+    <div
+      className={['field', className].filter(Boolean).join(' ')}
+      data-color-scheme={colorScheme}
+    >
       <label className="field__label" htmlFor={controlId}>
         {label}
       </label>

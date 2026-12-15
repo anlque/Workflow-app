@@ -4,6 +4,7 @@ export type SwitchProps = Readonly<{
   label: string;
   displayLabel?: string;
   description?: string;
+  variant?: 'primary' | 'reward';
   checked: boolean;
   disabled?: boolean;
   onChange(checked: boolean): void;
@@ -14,6 +15,7 @@ export function Switch({
   displayLabel = label,
   description,
   checked,
+  variant = 'primary',
   disabled = false,
   onChange,
 }: SwitchProps) {
@@ -23,7 +25,7 @@ export function Switch({
   };
 
   return (
-    <label className="switch-control">
+    <label className={`switch-control ${variant}`}>
       <span className="switch-control__copy">
         <strong>{displayLabel}</strong>
         {description === undefined ? null : (

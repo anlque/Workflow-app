@@ -48,4 +48,5 @@ export { MoreIcon } from './MoreIcon';
 export { PlayCircleIcon } from './PlayCircleIcon';
 export { RewardIcon } from './RewardIcon';
 export { RepeatIcon } from './RepeatIcon';
+export { LogoIcon } from './LogoIcon';
 export type { IconProps } from './IconBase';

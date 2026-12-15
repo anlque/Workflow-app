@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { Button, Field, SegmentedControl, Select, Switch } from '@/shared';
+import {
+  Button,
+  Field,
+  PlusIcon,
+  SegmentedControl,
+  Select,
+  Switch,
+} from '@/shared';
 import type { Asset } from '@/features/assets';
 import {
   AssetPicker,
@@ -17,6 +24,7 @@ import type {
   WorkflowDraftErrors,
 } from './useWorkflowEditor';
 import { formatRewardWeightPresentation } from './rewardWeightPresentation';
+import { LogoIcon } from '@/shared';
 
 export type RewardDiceEditorProps = Readonly<{
   assets: readonly Asset[];
@@ -38,7 +46,7 @@ export type RewardDiceEditorProps = Readonly<{
 }>;
 
 function availabilityLabel(value: DiceSideAvailability): string {
-  return value === 'early' ? 'Early' : value === 'late' ? 'Late' : 'Any';
+  return value === 'early' ? 'Early' : value === 'late' ? 'Late' : 'Any time';
 }
 
 function splitWeightPresentation(value: string): Readonly<{
@@ -80,6 +88,7 @@ export function RewardDiceEditor({
     ? selectedSideKey
     : (draft.sides[0]?.key ?? '');
   const sideTabs = useRef(new Map<string, HTMLButtonElement>());
+
   const weightPresentation = formatRewardWeightPresentation(
     draft.sides.map(({ weight }) => weight),
   );
@@ -131,6 +140,7 @@ export function RewardDiceEditor({
           </div>
           <div className="reward-editor__configuration-controls">
             <Switch
+              variant="reward"
               label="Enable Reward Dice"
               displayLabel="Enabled"
               checked={draft.enabled}
@@ -155,6 +165,7 @@ export function RewardDiceEditor({
             {draft.scheduleMode === 'frequency' ? (
               <>
                 <Select
+                  colorScheme="reward"
                   label="Reward after"
                   value={draft.triggerPhaseType}
                   onValueChange={onTriggerPhaseTypeChange}
@@ -169,6 +180,7 @@ export function RewardDiceEditor({
                   }
                 />
                 <Field
+                  colorScheme="reward"
                   label="Reward frequency"
                   hint={`Completed ${draft.triggerPhaseType} phases between rolls.`}
                   error={errors['reward:frequency']}
@@ -195,6 +207,7 @@ export function RewardDiceEditor({
               </>
             )}
             <Select
+              colorScheme="reward"
               label="Available rerolls"
               hint="Additional rolls available after the first roll."
               error={errors['reward:rerolls']}
@@ -226,20 +239,19 @@ export function RewardDiceEditor({
                   <p>{weightPresentation.summary}</p>
                 )}
               </div>
-              <Button variant="secondary" onClick={onAddSide}>
-                Add reward side
-              </Button>
             </div>
             <ol className="reward-side-list" aria-label="Reward sides">
               {draft.sides.map((side, index) => {
                 const presentation = splitWeightPresentation(
                   weightPresentation.sides[index] ?? '',
                 );
+
                 return (
                   <li
                     key={side.key}
                     aria-label={`Reward side ${String(index + 1)}`}
                   >
+                    {/*TODO: add burger menu with deleting, duplicating of the reward side*/}
                     <button
                       ref={(node) => {
                         if (node === null) sideTabs.current.delete(side.key);
@@ -258,27 +270,29 @@ export function RewardDiceEditor({
                       }}
                     >
                       <span className="reward-side-list__icon">
-                        {side.icon || '•'}
+                        {side.icon || <LogoIcon size="28px" />}
                       </span>
                       <span className="reward-side-list__copy">
-                        <strong>
-                          {side.title.trim() || `Side ${String(index + 1)}`}
-                        </strong>
+                        <span className="reward-side-list__title-group">
+                          <strong>
+                            {side.title.trim() || `Side ${String(index + 1)}`}
+                          </strong>
+                          <span className="reward-side-list__availability">
+                            {availabilityLabel(side.availability)}
+                          </span>
+                        </span>
                         <small>
                           {side.description.trim() || 'No description'}
                         </small>
                       </span>
-                      <span className="reward-side-list__availability">
-                        {availabilityLabel(side.availability)}
+                      <span className="reward-side-list__weight-group">
+                        <span className="reward-side-list__weight">weight</span>
+                        {presentation.weight === undefined ? null : (
+                          <span className="reward-side-list__chance">
+                            {presentation.weight}
+                          </span>
+                        )}
                       </span>
-                      <span className="reward-side-list__weight">
-                        {presentation.weight}
-                      </span>
-                      {presentation.chance === undefined ? null : (
-                        <span className="reward-side-list__chance">
-                          {presentation.chance}
-                        </span>
-                      )}
                     </button>
                   </li>
                 );
@@ -289,6 +303,15 @@ export function RewardDiceEditor({
                 A Reward Dice needs at least two sides.
               </p>
             ) : null}
+            <Button
+              colorScheme="reward"
+              className="reward-editor__add-button"
+              variant="secondary"
+              onClick={onAddSide}
+            >
+              <PlusIcon size={14} />
+              Add another side
+            </Button>
           </section>
           <section
             className="reward-side-editor"
@@ -321,13 +344,11 @@ export function RewardDiceEditor({
                       <div className="reward-editor__card-heading">
                         <div>
                           <h3>Selected side</h3>
-                          <p>
-                            Side {String(index + 1)} of{' '}
-                            {String(draft.sides.length)}
-                          </p>
+                          <p>Edit the reward and preview its result.</p>
                         </div>
                         <Button
                           variant="quiet"
+                          colorScheme="reward"
                           aria-label={`Remove reward side ${String(index + 1)}`}
                           aria-describedby={
                             removalDisabled ? removalHintId : undefined
@@ -341,25 +362,43 @@ export function RewardDiceEditor({
                         </Button>
                       </div>
                       <div className="reward-side-preview">
-                        <span className="reward-side-preview__icon">
-                          {side.icon || '•'}
-                        </span>
-                        <span className="reward-side-preview__copy">
-                          <strong>
-                            {side.title.trim() || `Side ${String(index + 1)}`}
-                          </strong>
-                          <span>
-                            {side.description.trim() ||
-                              'Add a short description for this reward.'}
+                        <div className="reward-side-preview__info">
+                          <span className="reward-side-preview__copy">
+                            <p>
+                              Side {String(index + 1)} of{' '}
+                              {String(draft.sides.length)}
+                            </p>
+                            <strong>
+                              {side.title.trim() || `Side ${String(index + 1)}`}
+                            </strong>
+                            <span>
+                              {side.description.trim() ||
+                                'Add a short description for this reward'}
+                            </span>
+                            <small>
+                              {weightPresentation.sides[index]} chance ·{' '}
+                              {availabilityLabel(side.availability)}
+                            </small>
                           </span>
-                          <small>
-                            {availabilityLabel(side.availability)} ·{' '}
-                            {weightPresentation.sides[index]}
-                          </small>
-                        </span>
+                        </div>
+                        <div className="reward-side-preview__dice-image">
+                          <img
+                            src="/video/reward-dice-small-image.png"
+                            alt=""
+                          />
+                          {side.icon && (
+                            <span className="reward-dice-stage__overlay">
+                              <span className="reward-dice-stage__cloud" />
+                              <span className="reward-side-preview__icon">
+                                {side.icon}
+                              </span>
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="reward-side__fields">
                         <Field
+                          colorScheme="reward"
                           label={`Reward side ${String(index + 1)} title`}
                           error={errors[`reward:${side.key}:title`]}
                         >
@@ -373,6 +412,7 @@ export function RewardDiceEditor({
                           />
                         </Field>
                         <Field
+                          colorScheme="reward"
                           label={`Reward side ${String(index + 1)} icon`}
                           error={errors[`reward:${side.key}:icon`]}
                         >
@@ -386,6 +426,7 @@ export function RewardDiceEditor({
                           />
                         </Field>
                         <Field
+                          colorScheme="reward"
                           label={`Reward side ${String(index + 1)} description`}
                         >
                           <input
@@ -398,6 +439,7 @@ export function RewardDiceEditor({
                           />
                         </Field>
                         <Select
+                          colorScheme="reward"
                           label={`Reward side ${String(index + 1)} availability`}
                           value={side.availability}
                           onValueChange={(availability) => {
@@ -415,8 +457,9 @@ export function RewardDiceEditor({
                           }
                         />
                         <Field
-                          label={`Reward side ${String(index + 1)} weight`}
-                          hint="Leave every weight empty for equal odds."
+                          colorScheme="reward"
+                          label="Weight"
+                          // TODO: hide inside info tooltip next to field label hint="Leave every weight empty for equal odds."
                           error={errors[`reward:${side.key}:weight`]}
                         >
                           <input
@@ -431,15 +474,21 @@ export function RewardDiceEditor({
                         </Field>
                       </div>
                       <div className="reward-side__bonus-toggle">
+                        <span>
+                          <h4>Bonus Phase</h4>
+                          <p>Run a short extra phase after this result</p>
+                        </span>
                         <Switch
+                          variant="reward"
                           label={`Enable Bonus Phase for side ${String(index + 1)}`}
-                          displayLabel="Bonus Phase"
+                          displayLabel=""
                           checked={bonusPhase.enabled}
                           onChange={(enabled) => {
                             updateBonus({ enabled });
                           }}
                         />
                       </div>
+                      {/*TODO: move to separate module */}
                       {bonusPhase.enabled ? (
                         <fieldset className="reward-side__bonus">
                           <legend>Side {String(index + 1)} Bonus Phase</legend>

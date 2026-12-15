@@ -5,7 +5,8 @@ import {
   type Ref,
 } from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+export type ButtonVariant =
+  'primary' | 'reward' | 'secondary' | 'quiet' | 'danger';
 
 export type ButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -16,6 +17,8 @@ export type ButtonProps = Omit<
     pending?: boolean;
     pendingLabel?: ReactNode;
     variant?: ButtonVariant;
+    // TODO: change all variants 'primary' | 'reward' to colorScheme
+    colorScheme?: 'default' | 'reward';
     buttonRef?: Ref<HTMLButtonElement>;
     iconOnly?: boolean;
   }>;
@@ -32,6 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       pending = false,
       pendingLabel = 'Saving…',
       variant = 'secondary',
+      colorScheme = 'default',
       className,
       disabled,
       buttonRef,
@@ -59,6 +63,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
         type={type}
         className={classes}
+        data-color-scheme={colorScheme}
         disabled={disabled === true || pending}
         aria-busy={pending || undefined}
       >
